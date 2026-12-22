@@ -96,12 +96,12 @@ aside .row{margin-top:16px}
 #preferences{display:block;margin-top:26px}
 @media(max-width:740px){
  #shop{height:auto;grid-template-columns:1fr}
- #room{height:calc(100dvh - 94px);padding:14px}
+ #room{height:70dvh;padding:14px}
  #shop aside{grid-row:1;padding:12px 16px}
  #shop h2{font-size:24px}
  #items:empty,#preferences,.empty #items,.empty .row{display:none}
  #account{font-size:12px}#account button{padding:4px}
- #room{height:70dvh}
+ #say button{padding:10px 8px}
 }
 </style>
 <main hidden id="shop">
@@ -181,7 +181,11 @@ function followOrder(id){
   }
 }
 function handle(event){
-  if(event.type!=='tool')return line(event.text)
+  if(event.type!=='tool'){
+    line(event.text)
+    if(speak&&window.speechSynthesis)speechSynthesis.speak(new SpeechSynthesisUtterance(event.text))
+    return
+  }
   const {name,args,result}=event
   const detail=add($('feed'),'details','')
   add(detail,'summary','↳ '+name)
@@ -216,8 +220,29 @@ $('say').onsubmit=async e=>{
       for(const part of parts)handle(JSON.parse(part.slice(6)))
     }
   }catch(err){line(err.message)}
-  finally{$('send').disabled=false;$('text').focus()}
+  finally{speak=false;$('send').disabled=false;$('text').focus()}
 }
+let speak=false
+const Speech=window.SpeechRecognition||window.webkitSpeechRecognition
+if(Speech&&window.isSecureContext){
+  const mic=add($('say'),'button','Speak')
+  mic.type='button'
+  const ear=new Speech()
+  ear.lang='en-IN'
+  mic.onclick=()=>{
+    if($('send').disabled)return
+    mic.disabled=true
+    ear.start()
+  }
+  ear.onend=()=>mic.disabled=false
+  ear.onerror=()=>line('I couldn’t hear that. You can type your request instead.')
+  ear.onresult=e=>{
+    $('text').value=e.results[0][0].transcript
+    speak=true
+    $('say').requestSubmit()
+  }
+}
+new ResizeObserver(()=>{$('feed').scrollTop=$('feed').scrollHeight}).observe($('feed'))
 start()
 </script>
 </html>
