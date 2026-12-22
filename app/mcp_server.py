@@ -3,6 +3,7 @@ from typing import Literal
 from urllib.parse import urlsplit
 
 from mcp.server import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
 from mcp.server.auth.middleware.auth_context import get_access_token
 from mcp.server.auth.provider import AccessToken
 from mcp.server.auth.settings import AuthSettings
@@ -10,6 +11,7 @@ from mcp.server.transport_security import TransportSecuritySettings
 from typing_extensions import TypedDict
 
 from . import commerce
+from .guards import Refused
 from .auth import token_id
 from .config import PUBLIC_URL
 from .db import SessionLocal, User
@@ -36,7 +38,23 @@ def session():
         user = db.get(User, int(get_access_token().subject))
         if not user:
             raise ValueError("Unknown account")
-        yield db, user
+        try:
+            yield db, user
+        except Refused as error:
+            raise ToolError(str(error)) from error
+
+
+class MenuOut(TypedDict):
+    restaurant_id: str
+    name: str
+    description: str
+    is_open: bool
+    eta_minutes: int
+    matching_dishes: list[dict]
+
+
+class SearchOut(TypedDict):
+    restaurants: list[MenuOut]
 
 
 class CartOut(TypedDict):
@@ -60,7 +78,7 @@ class OrderOut(CartOut):
 
 @mcp.tool()
 def search_restaurants(query: str = "", max_price: int | None = None, min_spice: int = 0,
-                       include_closed: bool = False) -> dict:
+                       include_closed: bool = False) -> SearchOut:
     """Find suitable restaurants by dish, cuisine or name. Prices in INR, spice 0–5. Returns five fastest matches."""
     with session() as (db, user):
         rows = commerce.search(db, user, query, max_price, min_spice, include_closed)
@@ -68,7 +86,7 @@ def search_restaurants(query: str = "", max_price: int | None = None, min_spice:
 
 
 @mcp.tool()
-def get_menu(restaurant_id: str) -> dict:
+def get_menu(restaurant_id: str) -> MenuOut:
     """List dishes matching the user's restrictions at this restaurant."""
     with session() as (db, user):
         return commerce.menu(db, user, restaurant_id)
