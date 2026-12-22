@@ -1,8 +1,13 @@
+import hashlib
+import json
+import secrets
+from datetime import timedelta
 from math import asin, cos, radians, sin, sqrt
 
 from sqlalchemy import func
 
-from .db import Cart, CartItem, Dish, Restaurant, User
+from .config import HIGH_VALUE
+from .db import Cart, CartItem, Confirmation, Dish, Order, Restaurant, User, as_utc, now
 from .guards import Refused, dish_problem, expand_allergens, safe_text
 
 
@@ -109,3 +114,48 @@ def add_to_cart(db, user, dish_id, quantity=1, mode="add", allergens=()):
         raise Refused("MIXED_RESTAURANTS", "Finish or clear your current cart first")
     db.merge(CartItem(user_id=user.id, dish_id=dish_id, quantity=count))
     return get_cart(db, user)
+
+
+def warnings(user, view):
+    flags = []
+    if user.budget and view["total"] > user.budget:
+        flags.append("OVER_BUDGET")
+    if view["total"] > HIGH_VALUE:
+        flags.append("HIGH_VALUE")
+    return flags
+
+
+def cart_hash(view):
+    return hashlib.sha256(json.dumps(view, sort_keys=True).encode()).hexdigest()
+
+
+def preview(db, user):
+    lock_user(db, user)
+    view = get_cart(db, user, check=True)
+    c = Confirmation(id=secrets.token_urlsafe(), user_id=user.id, cart_hash=cart_hash(view),
+                     warnings=warnings(user, view), expires_at=now() + timedelta(minutes=10))
+    db.add(c)
+    return dict(view, confirmation_id=c.id, warnings=c.warnings, expires_at=c.expires_at.isoformat())
+
+
+def place(db, user, confirmation_id, acknowledged_warnings=()):
+    lock_user(db, user)
+    c = db.get(Confirmation, confirmation_id, populate_existing=True)
+    if not c or c.user_id != user.id:
+        raise Refused("INVALID_CONFIRMATION", "Call preview_order first")
+    if c.used:
+        raise Refused("ALREADY_USED", "Already ordered")
+    if as_utc(c.expires_at) <= now():
+        raise Refused("EXPIRED", "Preview again")
+    view = get_cart(db, user, check=True)
+    if cart_hash(view) != c.cart_hash or warnings(user, view) != c.warnings:
+        raise Refused("CART_CHANGED", "Preview again")
+    if missing := set(c.warnings) - set(acknowledged_warnings):
+        raise Refused("NEEDS_SECOND_CONFIRMATION", ", ".join(sorted(missing)))
+    if not db.query(Confirmation).filter_by(id=c.id, used=False).update({"used": True}):
+        raise Refused("ALREADY_USED", "Already ordered")
+    order = Order(id=secrets.token_urlsafe(12), user_id=user.id, snapshot=view, created_at=now())
+    db.add(order)
+    db.query(CartItem).filter_by(user_id=user.id).delete()
+    db.query(Cart).filter_by(user_id=user.id).delete()
+    return dict(view, order_id=order.id, status="PLACED")
