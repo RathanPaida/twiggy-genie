@@ -10,6 +10,7 @@ NUMBERS = {"one": 1, "two": 2, "three": 3, "do": 2, "ek": 1}
 
 def plan(message, history, usual, order_id):
     text = message.lower()
+    food = next((f for f in FOODS if f in text), "")
     match = re.search(r"\b(\d+|one|two|three|do|ek)\b", text)
     count = NUMBERS.get(match[1], match[1]) if match else 1
     price = re.search(r"(?:under|below|max|₹)\s*₹?(\d+)", text)
@@ -23,7 +24,10 @@ def plan(message, history, usual, order_id):
             dish = data["restaurants"][0]["matching_dishes"][0]
             return "add_to_cart", dict(dish_id=dish["dish_id"], quantity=int(count))
         if tool == "get_cart" and data["items"] and ("make it" in text or "remove" in text):
-            return "add_to_cart", dict(dish_id=data["items"][-1]["dish_id"], mode="set",
+            matches = [i for i in data["items"] if food in i["name"].lower()]
+            if len(matches) != 1:
+                return "Which dish should I change? You can also edit quantities in your cart."
+            return "add_to_cart", dict(dish_id=matches[0]["dish_id"], mode="set",
                                        quantity=0 if "remove" in text else int(count))
         if tool in ("get_cart", "add_to_cart"):
             if not data["items"]:
@@ -36,7 +40,6 @@ def plan(message, history, usual, order_id):
         return "get_cart", {}
     if "usual" in text and usual:
         return "add_to_cart", {"dish_id": usual[0]["dish_id"]}
-    food = next((f for f in FOODS if f in text), "")
     spicy = "spicy" in text or "teekha" in text
     if not food and not spicy:
         return "What sounds good today — a dish, a cuisine, or something spicy?"

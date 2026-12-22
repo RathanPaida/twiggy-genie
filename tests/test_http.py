@@ -81,6 +81,18 @@ def test_cancellation_requires_a_direct_request(monkeypatch):
         assert "CANCELLED" in send("Please cancel my order")
 
 
+def test_named_edits_and_ambiguous_cart_changes():
+    with httpx.Client(base_url=PUBLIC_URL) as c:
+        token = c.post("/api/eval/token", json={}).json()["token"]
+        c.headers["Authorization"] = "Bearer " + token
+        for dish in ("1", "3"):
+            c.post("/api/cart", json={"dish_id": dish}).raise_for_status()
+        assert "Which dish" in c.post("/api/chat", json={"message": "make it two"}).text
+        c.post("/api/chat", json={"message": "remove dosa"})
+        items = c.get("/api/cart").json()["items"]
+        assert [(i["dish_id"], i["quantity"]) for i in items] == [("3", 1)]
+
+
 def test_login_and_mcp_auth():
     with httpx.Client(base_url=PUBLIC_URL) as client:
         assert client.get("/api/profile").status_code == 401

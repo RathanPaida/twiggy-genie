@@ -93,6 +93,8 @@ aside{padding:24px}
 aside .row{margin-top:16px}
 #items{padding:18px 0;border-bottom:1px dashed #abb9ad}
 #items button{padding:2px 9px}
+#items .link{margin-top:16px;padding-left:0}
+.controls{display:flex;gap:4px}
 #preferences{display:block;margin-top:26px}
 @media(max-width:740px){
  #shop{height:auto;grid-template-columns:1fr}
@@ -131,7 +133,10 @@ async function api(path,body){
 let login=false
 $('switch').onclick=()=>{
   login=!login
-  for(const id of ['prefs','allergy','limit'])$(id).hidden=login
+  for(const id of ['prefs','allergy','limit']){
+    $(id).hidden=login
+    $(id).querySelectorAll('input,select').forEach(field=>field.disabled=login)
+  }
   $('title').textContent=login?'Welcome back':'Create an account'
   $('enter').textContent=login?'Sign in →':'Start chatting →'
   $('switch').textContent=login?'Create a new account':'Already registered? Sign in'
@@ -141,7 +146,7 @@ $('auth').onsubmit=async e=>{
   e.preventDefault()
   const data=Object.fromEntries(new FormData(e.target))
   data.budget=Number(data.budget)||null
-  data.allergens=data.allergens.split(',').map(s=>s.trim()).filter(Boolean)
+  data.allergens=(data.allergens||'').split(',').map(s=>s.trim()).filter(Boolean)
   $('enter').disabled=true
   try{await start(await api(login?'login':'signup',data))}
   catch(err){$('notice').textContent=err.message}
@@ -166,8 +171,21 @@ function cart(data){
     const row=add($('items'),'div','','row')
     add(row,'span',item.quantity+' × '+item.name)
     add(row,'b','₹'+item.price*item.quantity)
-    add(row,'button','×').onclick=async()=>cart(await api('cart',{dish_id:item.dish_id,mode:'set',quantity:0}))
+    const controls=add(row,'div','','controls')
+    for(const [label,delta] of [['−',-1],['+',1]]){
+      const button=add(controls,'button',label)
+      button.setAttribute('aria-label',(delta<0?'Decrease ':'Increase ')+item.name)
+      button.disabled=item.quantity+delta>20
+      button.onclick=async()=>{
+        if($('send').disabled)return
+        $('send').disabled=true
+        try{cart(await api('cart',{dish_id:item.dish_id,mode:'set',quantity:item.quantity+delta}))}
+        catch(err){line(err.message)}
+        finally{$('send').disabled=false}
+      }
+    }
   }
+  if(data.items.length)add($('items'),'button','Review cart','link').onclick=()=>send('Preview my cart')
   $('total').textContent='₹'+data.total
 }
 function line(text,cls){
@@ -203,10 +221,12 @@ function handle(event){
     followOrder(result.order_id)
   }else if(result.items&&!result.order_id)cart(result)
 }
-for(const button of $('suggest').children)button.onclick=()=>{
-  $('text').value=button.textContent
+function send(text){
+  if($('send').disabled)return
+  $('text').value=text
   $('say').requestSubmit()
 }
+for(const button of $('suggest').children)button.onclick=()=>send(button.textContent)
 $('say').onsubmit=async e=>{
   e.preventDefault()
   const message=$('text').value.trim()
@@ -240,9 +260,8 @@ if(Speech&&window.isSecureContext){
   ear.onend=()=>mic.disabled=false
   ear.onerror=()=>line('I couldn’t hear that. You can type your request instead.')
   ear.onresult=e=>{
-    $('text').value=e.results[0][0].transcript
     speak=true
-    $('say').requestSubmit()
+    send(e.results[0][0].transcript)
   }
 }
 new ResizeObserver(()=>{$('feed').scrollTop=$('feed').scrollHeight}).observe($('feed'))
