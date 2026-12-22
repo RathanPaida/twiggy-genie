@@ -2,8 +2,8 @@ from math import asin, cos, radians, sin, sqrt
 
 from sqlalchemy import func
 
-from .db import Cart, Dish, Restaurant
-from .guards import Refused, dish_problem, safe_text
+from .db import Cart, CartItem, Dish, Restaurant, User
+from .guards import Refused, dish_problem, expand_allergens, safe_text
 
 
 def restrictions(db, user):
@@ -50,3 +50,62 @@ def menu(db, user, restaurant_id):
     if not results:
         raise Refused("MENU_UNAVAILABLE", "No matching menu in your city")
     return results[0]
+
+
+def lock_user(db, user):
+    # A write serializes cart mutations on SQLite and locks this user's row on Postgres.
+    db.query(User).filter_by(id=user.id).update({User.id: User.id}, synchronize_session=False)
+    db.refresh(user)
+
+
+def remember(db, user, allergens):
+    cart = db.get(Cart, user.id)
+    if not cart:
+        cart = Cart(user_id=user.id, allergens=[])
+        db.add(cart)
+    cart.allergens = sorted(set(cart.allergens) | expand_allergens(allergens))
+    db.flush()
+
+
+def validate(dish, restaurant, user, allergies):
+    if not dish or restaurant.city != user.city:
+        raise Refused("NOT_FOUND", "Dish unavailable in this city")
+    if reason := dish_problem(dish, user.diet, allergies):
+        raise Refused("UNSAFE_DISH", reason)
+    if not restaurant.is_open:
+        raise Refused("CLOSED", "Restaurant is closed")
+
+
+def get_cart(db, user, check=False):
+    rows = db.query(CartItem, Dish, Restaurant).join(Dish, CartItem.dish_id == Dish.id).join(
+        Restaurant, Dish.restaurant_id == Restaurant.id).filter(CartItem.user_id == user.id)
+    items, rid, name = [], None, None
+    allergies = restrictions(db, user)
+    for item, dish, restaurant in rows.order_by(Dish.id):
+        if check:
+            validate(dish, restaurant, user, allergies)
+        rid, name = restaurant.id, safe_text(restaurant.name)
+        items.append(dict(dish_id=dish.id, name=safe_text(dish.name), price=dish.price, quantity=item.quantity))
+    if check and not items:
+        raise Refused("EMPTY_CART", "Add a dish first")
+    return dict(items=items, restaurant_id=rid, restaurant=name, allergens=sorted(allergies),
+                total=sum(i["price"] * i["quantity"] for i in items))
+
+
+def add_to_cart(db, user, dish_id, quantity=1, mode="add", allergens=()):
+    lock_user(db, user)
+    remember(db, user, allergens)
+    item = db.get(CartItem, (user.id, dish_id))
+    if mode == "set" and quantity == 0:
+        if item:
+            db.delete(item)
+        return get_cart(db, user)
+    dish = db.get(Dish, dish_id)
+    validate(dish, db.get(Restaurant, dish.restaurant_id) if dish else None, user, restrictions(db, user))
+    count = quantity + (item.quantity if item and mode == "add" else 0)
+    if mode not in ("add", "set") or quantity < 1 or count > 20:
+        raise Refused("INVALID_QUANTITY", "Use 1 to 20 per dish or set zero to remove")
+    if get_cart(db, user)["restaurant_id"] not in (None, dish.restaurant_id):
+        raise Refused("MIXED_RESTAURANTS", "Finish or clear your current cart first")
+    db.merge(CartItem(user_id=user.id, dish_id=dish_id, quantity=count))
+    return get_cart(db, user)
