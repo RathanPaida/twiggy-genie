@@ -1,0 +1,11 @@
+fastapi
+uvicorn
+mcp==2.4.0
+sqlalchemy>=2,<3
+psycopg[binary]
+argon2-cffi
+pyjwt
+python-dotenv
+httpx
+email-validator
+pytest
