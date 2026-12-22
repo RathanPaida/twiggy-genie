@@ -1,11 +1,14 @@
 import asyncio
 import json
+import logging
 from contextlib import asynccontextmanager
 from typing import Literal
 
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse, StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+
+from .agent import run_turn
 
 from . import auth, commerce
 from .db import SessionLocal
@@ -114,6 +117,25 @@ def live(order_id: str, user=account, db=database):
                     break
 
     return StreamingResponse(changes(), media_type="text/event-stream")
+
+
+class Message(BaseModel):
+    message: str = Field(min_length=1, max_length=2000)
+
+
+@app.post("/api/chat")
+def chat(body: Message, request: Request, user=account, db=database):
+    db.commit()
+
+    async def stream():
+        try:
+            async for item in run_turn(user.id, auth.bearer(request), body.message):
+                yield event(item)
+        except Exception:
+            logging.exception("Chat failed")
+            yield event(dict(type="error", text="Chat interrupted. Check your cart before retrying."))
+
+    return StreamingResponse(stream(), media_type="text/event-stream", headers={"X-Accel-Buffering": "no"})
 
 
 app.mount("/", mcp_app)

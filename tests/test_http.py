@@ -33,3 +33,24 @@ def test_mcp_tools():
             assert (await call("cancel_order", order_id=order["order_id"]))["status"] == "CANCELLED"
 
     asyncio.run(check())
+
+
+def test_chat():
+    import json
+
+    with httpx.Client(base_url=PUBLIC_URL, timeout=20) as c:
+        token = c.post("/api/eval/token", json={"budget": 300}).json()["token"]
+        c.headers["Authorization"] = "Bearer " + token
+
+        def send(message):
+            response = c.post("/api/chat", json={"message": message})
+            return [json.loads(line[6:]) for line in response.text.splitlines() if line.startswith("data: ")]
+
+        assert "?" in send("I'm hungry")[-1]["text"]
+        assert not c.get("/api/cart").json()["items"]
+        assert send("Something spicy under ₹300")[-2]["name"] == "preview_order"
+        preview = send("Yes but make it two")[-2]["result"]
+        assert preview["items"][0]["quantity"] == 2
+        assert "again" in send("yes")[-1]["text"]
+        assert send("haan")[-2]["result"]["status"] == "PLACED"
+        assert send("my usual")[-2]["name"] == "preview_order"
