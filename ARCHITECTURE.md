@@ -1,0 +1,34 @@
+# Twiggy Genie architecture
+
+The web page sends chat messages to FastAPI. Genie connects back to the same service over authenticated HTTP. External assistants use that MCP address directly.
+
+```text
+Browser  → /api/chat → agent.py → /mcp ← external clients
+Browser  → /api/*                 ↓
+               ↘             mcp_server.py
+                 commerce.py ← guards.py
+                      ↓
+                db.py → SQLite or Postgres
+```
+
+## Ownership and ordering
+
+- `auth.py` hashes passwords with Argon2. A seven-day signed token travels in an HttpOnly cookie or a bearer header. Evaluation accounts receive a one-day token. MCP takes the subject from the verified token. Tool arguments never specify a user.
+- `seed.py` loads an empty database at startup. Menu IDs are strings and prices are whole rupees. Missing allergy information and an explicit empty list remain distinct. The six sample cities use fictional restaurants, fixed open flags and prices.
+- `commerce.py` filters search, menu and favorites. It rechecks each cart item before preview and placement. An allergy disclosed in chat lasts through the current cart. A profile restriction lasts across orders.
+- Each edit and placement obtains a database write lock on the user row. SQLite serializes writers across the database. A preview stores the user, a random identifier, the cart fingerprint, warning codes and a ten-minute deadline. Placement recomputes the fingerprint and warnings, conditionally marks the preview used, snapshots the order and clears the cart in one transaction.
+- Orders advance every 15 seconds by default. Status derives from persisted creation time. Only PLACED and ACCEPTED can be cancelled. The live endpoint polls while a client follows an active order and stops at delivery or cancellation.
+
+## Chat decisions
+
+`agent.py` asks one question for an unclear request. A food clue starts a search. The optional model receives tool descriptions, recent dialogue, the profile, and frequently ordered dishes. The default offline planner uses a small vocabulary. Both call the same MCP tools, for at most ten rounds per turn.
+
+Genie stops on a successful preview. The browser displays the cart and warnings from the tool result. A later explicit yes uses the stored ID. A revision invalidates the gate. An over-budget or high-value order requires a separate second reply. No model-supplied ID or warning acknowledgment reaches placement through Genie.
+
+## Limits
+
+- This is a simulator. It does not charge anyone, send orders to restaurants or verify ingredients. Keyword matching can miss aliases or produce false positives. Allergen metadata and text filtering alone cannot establish real-world food safety.
+- MCP and REST clients can present a valid preview and warning acknowledgments without showing their conversation. Those clients must obtain consent themselves.
+- The in-process chat lock assumes one worker. Use distributed turn serialization before running multiple workers. The demo evaluation endpoint allows account creation without registration. Apply abuse controls before public exposure.
+- Tool events stream as calls finish. Model text arrives as a complete reply. Offline replies are mostly English. Browser speech may use an external recognition service when activated.
+- PostgreSQL, deployed hosting, physical microphone input and live provider behavior remain unverified.
