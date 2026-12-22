@@ -42,5 +42,6 @@ def plan(message, history, usual, order_id):
         return "What sounds good today — a dish, a cuisine, or something spicy?"
     args = dict(query=food, min_spice=4 if spicy else 0)
     if price:
-        args["max_price"] = int(price[1]) - 1
+        units = 1 if "each" in text else max(1, int(count))
+        args["max_price"] = (int(price[1]) - 1) // units
     return "search_restaurants", args
