@@ -57,15 +57,12 @@ async def run_turn(uid, token, message):
             state.pop("preview_id", None)
         reply = "I couldn't finish that request. Please try again."
         async with connect(token) as client:
-            tools = [{"type": "function", "function": dict(name=t.name, description=t.description,
-                      parameters=t.input_schema)} for t in (await client.list_tools()).tools]
+            if LLM_API_KEY and not is_yes(message):
+                tools = [{"type": "function", "function": dict(name=t.name, description=t.description,
+                          parameters=t.input_schema)} for t in (await client.list_tools()).tools]
             for _ in range(10):
                 if is_yes(message):
-                    args, reason = gate_place_order(state, turn, message)
-                    if not args:
-                        reply = reason
-                        break
-                    calls = [("place_order", args, None)]
+                    calls = [("place_order", {}, None)]
                 elif LLM_API_KEY:
                     answer = await ask_model(messages, tools, usage)
                     messages.append(answer)
