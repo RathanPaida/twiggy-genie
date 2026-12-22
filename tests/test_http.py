@@ -54,3 +54,34 @@ def test_chat():
         assert "again" in send("yes")[-1]["text"]
         assert send("haan")[-2]["result"]["status"] == "PLACED"
         assert send("my usual")[-2]["name"] == "preview_order"
+
+
+def test_login_and_mcp_auth():
+    with httpx.Client(base_url=PUBLIC_URL) as client:
+        assert client.get("/api/profile").status_code == 401
+        body = dict(email="sample@example.com", password="demo-password", city="bAngalore")
+        assert client.post("/api/signup", json=body).json()["city"] == "Bengaluru"
+        assert client.get("/api/cart").status_code == 200
+        assert client.post("/mcp").status_code == 401
+        client.post("/api/logout")
+        assert client.get("/api/cart").status_code == 401
+        assert client.post("/api/login", json=body).status_code == 200
+        assert client.post("/api/signup", json=body).status_code == 409
+
+
+def test_concurrent_orders():
+    from concurrent.futures import ThreadPoolExecutor
+
+    with httpx.Client(base_url=PUBLIC_URL) as c:
+        token = c.post("/api/eval/token", json={}).json()["token"]
+        c.headers["Authorization"] = "Bearer " + token
+        c.post("/api/cart", json={"dish_id": "1"})
+        key = c.post("/api/orders/preview").json()["confirmation_id"]
+
+        def attempt(_):
+            return c.post("/api/orders", json={"confirmation_id": key}).json()
+
+        with ThreadPoolExecutor(max_workers=12) as pool:
+            results = list(pool.map(attempt, range(12)))
+        assert sum(r.get("status") == "PLACED" for r in results) == 1
+        assert sum(r.get("code") == "ALREADY_USED" for r in results) == 11
