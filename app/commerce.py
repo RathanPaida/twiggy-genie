@@ -1,4 +1,5 @@
 import hashlib
+from collections import Counter
 import json
 import secrets
 from datetime import timedelta
@@ -6,7 +7,7 @@ from math import asin, cos, radians, sin, sqrt
 
 from sqlalchemy import func
 
-from .config import HIGH_VALUE
+from .config import HIGH_VALUE, SECONDS_PER_STAGE
 from .db import Cart, CartItem, Confirmation, Dish, Order, Restaurant, User, as_utc, now
 from .guards import Refused, dish_problem, expand_allergens, safe_text
 
@@ -159,3 +160,37 @@ def place(db, user, confirmation_id, acknowledged_warnings=()):
     db.query(CartItem).filter_by(user_id=user.id).delete()
     db.query(Cart).filter_by(user_id=user.id).delete()
     return dict(view, order_id=order.id, status="PLACED")
+
+
+STAGES = ("PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED")
+
+
+def status(db, user, order_id, cancel=False):
+    if cancel:
+        lock_user(db, user)
+    order = db.get(Order, order_id, populate_existing=True)
+    if not order or order.user_id != user.id:
+        raise Refused("NOT_FOUND", "Unknown order")
+    elapsed = (now() - as_utc(order.created_at)).total_seconds()
+    stage = STAGES[min(len(STAGES) - 1, max(0, int(elapsed / SECONDS_PER_STAGE)))]
+    if cancel:
+        if order.cancelled or stage not in STAGES[:2]:
+            raise Refused("CANNOT_CANCEL", "Order can no longer be cancelled")
+        order.cancelled = True
+    return dict(order.snapshot, order_id=order.id, status="CANCELLED" if order.cancelled else stage)
+
+
+def usual(db, user):
+    orders = db.query(Order.snapshot).filter_by(user_id=user.id, cancelled=False)
+    counts = Counter(i["dish_id"] for (view,) in orders for i in view["items"])
+    allergies = restrictions(db, user)
+    result = []
+    for dish_id, _ in counts.most_common():
+        dish = db.get(Dish, dish_id)
+        if dish and not dish_problem(dish, user.diet, allergies):
+            r = db.get(Restaurant, dish.restaurant_id)
+            if r.city == user.city and r.is_open:
+                result.append(dict(dish_id=dish_id, name=safe_text(dish.name)))
+                if len(result) == 3:
+                    break
+    return result
