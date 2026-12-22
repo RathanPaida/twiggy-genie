@@ -116,7 +116,11 @@ async def run_turn(uid, token, message):
                 else:
                     continue
                 break
-        memory.extend([dict(role="user", content=message), dict(role="assistant", content=reply)])
+        summary = reply
+        if state.get("preview_turn") == turn:
+            items = ", ".join(f"{i['quantity']} × {i['name']}" for i in data["items"])
+            summary = "\n".join([data["restaurant"], items, *data["warnings"], reply])
+        memory.extend([dict(role="user", content=message), dict(role="assistant", content=summary)])
         with SessionLocal.begin() as db:
             db.merge(Chat(user_id=uid, state=state, messages=memory[-20:]))
         yield dict(type="message", text=reply, usage=usage, model=LLM_MODEL if LLM_API_KEY else "offline")

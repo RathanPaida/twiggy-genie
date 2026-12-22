@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field
 from .agent import run_turn
 
 from . import auth, commerce
-from .db import SessionLocal
+from .db import Chat, SessionLocal
 from .guards import Refused
 from .mcp_server import mcp, mcp_app
 from .seed import seed
@@ -127,6 +127,14 @@ def live(order_id: str, user=account, db=database):
 
 class Message(BaseModel):
     message: str = Field(min_length=1, max_length=2000)
+
+
+@app.get("/api/chat")
+def history(user=account, db=database):
+    chat = db.get(Chat, user.id)
+    if not chat:
+        return {"messages": [], "order_id": None}
+    return {"messages": chat.messages, "order_id": chat.state.get("order_id")}
 
 
 @app.post("/api/chat")

@@ -51,9 +51,18 @@ def test_chat():
         assert send("Something spicy under ₹300")[-2]["name"] == "preview_order"
         preview = send("Yes but make it two")[-2]["result"]
         assert preview["items"][0]["quantity"] == 2
+        saved = c.get("/api/chat").json()
+        assert preview["items"][0]["name"] in saved["messages"][-1]["content"]
+        assert "OVER_BUDGET" in saved["messages"][-1]["content"]
+        assert preview["confirmation_id"] not in str(saved)
         assert "again" in send("yes")[-1]["text"]
-        assert send("haan")[-2]["result"]["status"] == "PLACED"
+        order = send("haan")[-2]["result"]
+        assert order["status"] == "PLACED"
+        assert c.get("/api/chat").json()["order_id"] == order["order_id"]
         assert send("my usual")[-2]["name"] == "preview_order"
+        other = c.post("/api/eval/token", json={}).json()["token"]
+        c.headers["Authorization"] = "Bearer " + other
+        assert c.get("/api/chat").json() == {"messages": [], "order_id": None}
 
 
 def test_cancellation_requires_a_direct_request(monkeypatch):

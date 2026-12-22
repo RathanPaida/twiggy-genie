@@ -154,7 +154,10 @@ async function start(profile){
   $('account').textContent=profile.city+' · '
   add($('account'),'button','Sign out','link').onclick=async()=>{await api('logout',{});location.reload()}
   $('preferences').textContent=[profile.diet,...profile.allergens.map(a=>'No '+a),profile.budget?'₹'+profile.budget+' budget':''].filter(Boolean).join(' · ')
-  cart(await api('cart'))
+  const [basket,history]=await Promise.all([api('cart'),api('chat')])
+  cart(basket)
+  for(const msg of history.messages)line(msg.content,msg.role==='user'?'me':'')
+  if(history.order_id)followOrder(history.order_id)
 }
 function cart(data){
   $('cart').classList.toggle('empty',!data.items.length)
