@@ -22,12 +22,23 @@ def restaurant_from(row):
                       prep_minutes=int(pick(row, "prep_minutes", "prep_time", "prep_time_min")))
 
 
+def allergen_tags(tags):
+    if isinstance(tags, str):
+        tags = tags.split(",")
+    if not isinstance(tags, list):
+        return None
+    result = []
+    for tag in tags:
+        if not isinstance(tag, str) or tag.strip().lower() in ("", "?", "unknown", "n/a", "null", "not listed"):
+            return None
+        if tag.strip().lower() != "none":
+            result.append(tag.strip())
+    return result
+
+
 def dish_from(row):
     kind = str(row.get("food_type", "veg" if yes(row.get("is_veg")) else "nonveg")).lower().replace("-", "")
     kind = {"vegetarian": "veg", "nonvegetarian": "nonveg", "eggetarian": "egg"}.get(kind, kind)
-    tags = row.get("allergens")
-    if isinstance(tags, str):
-        tags = [t.strip() for t in tags.split(",")] if tags.strip() else None
     spice = str(row.get("spice", row.get("spice_level", 0))).lower()
     price = int(row["price"])
     if price <= 0 or price != float(row["price"]) or kind not in ("veg", "nonveg", "egg"):
@@ -35,7 +46,7 @@ def dish_from(row):
     return Dish(id=str(pick(row, "id", "dish_id")), restaurant_id=str(row["restaurant_id"]),
                 name=row["name"], description=row.get("description") or "", cuisine=row.get("cuisine") or "",
                 price=price, spice=max(0, min(5, int(SPICE.get(spice, spice)))), food_type=kind,
-                jain=yes(row.get("jain", row.get("is_jain"))), allergens=tags)
+                jain=yes(row.get("jain", row.get("is_jain"))), allergens=allergen_tags(row.get("allergens")))
 
 
 def seed():

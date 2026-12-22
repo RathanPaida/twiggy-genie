@@ -5,7 +5,8 @@ import pytest
 from app import commerce as c
 from app.auth import Profile, apply_profile
 from app.db import Confirmation, Dish, Order, SessionLocal, User, now
-from app.guards import Refused
+from app.guards import Refused, expand_allergens
+from app.seed import allergen_tags
 
 
 @pytest.fixture
@@ -31,6 +32,16 @@ def test_unsafe_dish_is_never_added(account, diet, tags, dish):
         c.add_to_cart(db, user, dish)
     assert not c.get_cart(db, user)["items"]
     assert dish not in {i["dish_id"] for i in c.menu(db, user, "1")["matching_dishes"]}
+
+
+@pytest.mark.parametrize("tags", [None, "", "unknown", "N/A", ["milk", None], ["?"], 0])
+def test_unknown_allergen_labels_are_not_empty_lists(tags):
+    assert allergen_tags(tags) is None
+
+
+def test_known_allergens_preserve_explicit_none_and_aliases():
+    assert allergen_tags([]) == allergen_tags("None") == []
+    assert expand_allergens(allergen_tags("Ground nuts, Milk")) == {"peanut", "dairy"}
 
 
 def test_injected_text_never_reaches_the_model(account):

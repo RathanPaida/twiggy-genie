@@ -21,7 +21,7 @@ ALLERGEN_WORDS = {
 }
 ALIASES = {word + suffix: key for key, words in ALLERGEN_WORDS.items()
            for word in words.split() for suffix in ("", "s")}
-ALIASES.update({"tree nut": "tree_nut", "tree nuts": "tree_nut", "ground nut": "peanut"})
+ALIASES.update({"tree nut": "tree_nut", "tree nuts": "tree_nut", "ground nut": "peanut", "ground nuts": "peanut"})
 
 
 def expand_allergens(names):
