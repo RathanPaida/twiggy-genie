@@ -1,0 +1,46 @@
+"""Small deterministic tool planner for offline demonstrations."""
+import re
+
+FOODS = ("masala dosa", "dosa", "idli", "veg biryani", "chicken biryani", "biryani", "fried rice",
+         "paneer", "chaat", "dal rice", "naan", "chole", "poha", "rajma", "prawn", "lassi", "momos",
+         "noodles", "thali", "fish", "kaju", "cake", "soup", "toast", "chicken tikka", "chef special",
+         "south indian", "punjabi", "chinese", "pizza", "burger")
+NUMBERS = {"one": 1, "two": 2, "three": 3, "do": 2, "ek": 1}
+
+
+def plan(message, history, usual, order_id):
+    text = message.lower()
+    match = re.search(r"\b(\d+|one|two|three|do|ek)\b", text)
+    count = NUMBERS.get(match[1], match[1]) if match else 1
+    price = re.search(r"(?:under|below|max|₹)\s*₹?(\d+)", text)
+    if price and match and match[1] == price[1]:
+        count = 1
+    if history:
+        tool, data = history[-1]
+        if tool == "search_restaurants":
+            if not data["restaurants"]:
+                return "I found no matching dishes. Try something else?"
+            dish = data["restaurants"][0]["matching_dishes"][0]
+            return "add_to_cart", dict(dish_id=dish["dish_id"], quantity=int(count))
+        if tool == "get_cart" and data["items"] and ("make it" in text or "remove" in text):
+            return "add_to_cart", dict(dish_id=data["items"][-1]["dish_id"], mode="set",
+                                       quantity=0 if "remove" in text else int(count))
+        if tool in ("get_cart", "add_to_cart"):
+            if not data["items"]:
+                return "Your cart is empty."
+            return "preview_order", {}
+        return "Order status — " + data["status"]
+    if order_id and any(w in text for w in ("cancel", "track", "status")):
+        return ("cancel_order" if "cancel" in text else "get_order_status"), {"order_id": order_id}
+    if any(w in text for w in ("make it", "remove", "cart", "preview", "checkout")):
+        return "get_cart", {}
+    if "usual" in text and usual:
+        return "add_to_cart", {"dish_id": usual[0]["dish_id"]}
+    food = next((f for f in FOODS if f in text), "")
+    spicy = "spicy" in text or "teekha" in text
+    if not food and not spicy:
+        return "What sounds good today — a dish, a cuisine, or something spicy?"
+    args = dict(query=food, min_spice=4 if spicy else 0)
+    if price:
+        args["max_price"] = int(price[1]) - 1
+    return "search_restaurants", args
