@@ -21,6 +21,8 @@ On macOS or Linux use `.venv/bin/python`. Startup seeds an empty database. To sw
 
 Sign up in Hyderabad with a ₹300 budget. Try “I’m hungry”, “Something spicy under ₹300”, “Make it two”, then “Yes”. Over-budget orders require another yes. Try “My usual” after ordering. The Speak button appears in compatible browsers on localhost or HTTPS.
 
+Use **−** and **+** to edit portions. Reducing a quantity to zero removes the dish. Select **Review cart** to see the new total before confirming. Refreshing the page restores recent messages and follows your latest chat order. Say “cancel my order” while it is still placed or accepted to cancel it.
+
 ### Configuration
 
 Leave `LLM_API_KEY` blank for offline mode. Setting it enables model requests to `LLM_BASE_URL` with `LLM_MODEL`. This sends profile, chat and tool data to the provider and can incur charges. Prices in the example environment are configurable estimates per million tokens. Keep all secrets in the ignored `.env`.

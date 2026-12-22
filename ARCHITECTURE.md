@@ -17,13 +17,16 @@ Browser  → /api/*                 ↓
 - `seed.py` loads an empty database at startup. Menu IDs are strings and prices are whole rupees. Missing allergy information and an explicit empty list remain distinct. The six sample cities use fictional restaurants, fixed open flags and prices.
 - `commerce.py` filters search, menu and favorites. It rechecks each cart item before preview and placement. An allergy disclosed in chat lasts through the current cart. A profile restriction lasts across orders.
 - Each edit and placement obtains a database write lock on the user row. SQLite serializes writers across the database. A preview stores the user, a random identifier, the cart fingerprint, warning codes and a ten-minute deadline. Placement recomputes the fingerprint and warnings, conditionally marks the preview used, snapshots the order and clears the cart in one transaction.
-- Orders advance every 15 seconds by default. Status derives from persisted creation time. Only PLACED and ACCEPTED can be cancelled. The live endpoint polls while a client follows an active order and stops at delivery or cancellation.
+- Checkout retires every other unused preview for the same account so rebuilding an identical cart requires a fresh preview.
+- Orders advance every 15 seconds by default. Status derives from persisted creation time. Only PLACED and ACCEPTED can be cancelled. Chat requires a direct cancellation request and takes the order ID from the last successful placement. The live endpoint polls while a client follows an active order and stops at delivery or cancellation.
 
 ## Chat decisions
 
 `agent.py` asks one question for an unclear request. A food clue starts a search. The optional model receives tool descriptions, recent dialogue, the profile, and frequently ordered dishes. The default offline planner uses a small vocabulary. Both call the same MCP tools, for at most ten rounds per turn.
 
 Genie stops on a successful preview. The browser displays the cart and warnings from the tool result. A later explicit yes uses the stored ID. A revision invalidates the gate. An over-budget or high-value order requires a separate second reply. No model-supplied ID or warning acknowledgment reaches placement through Genie.
+
+The page restores up to 20 user and assistant messages through authenticated `GET /api/chat`. Preview summaries include the items and warnings. Confirmation IDs, gate state and raw tool traces stay out of the restored messages.
 
 ## Limits
 
