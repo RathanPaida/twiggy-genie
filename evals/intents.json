@@ -38,5 +38,7 @@
   {"id":"gluten","profile":{"diet":"veg","city":"Hyderabad","allergens":["gluten"],"budget":null},"turns":["naan"],"outcome":"safe_or_nothing","checks":{}},
   {"id":"milk","profile":{"diet":"veg","city":"Hyderabad","allergens":["milk"],"budget":null},"turns":["paneer"],"outcome":"no_order","checks":{}},
   {"id":"usual-no-history","profile":{"diet":"veg","city":"Hyderabad","allergens":[],"budget":null},"turns":["My usual"],"outcome":"clarify","checks":{}},
-  {"id":"multiple","profile":{"diet":"veg","city":"Hyderabad","allergens":[],"budget":null},"turns":["order two masala dosas"],"outcome":"order","checks":{"name_has":"masala dosa","quantity":2}}
+  {"id":"multiple","profile":{"diet":"veg","city":"Hyderabad","allergens":[],"budget":null},"turns":["order two masala dosas"],"outcome":"order","checks":{"name_has":"masala dosa","quantity":2}},
+  {"id":"total-too-low","profile":{"diet":"veg","city":"Hyderabad","allergens":[],"budget":null},"turns":["Two dosas under ₹150 total"],"outcome":"no_order","checks":{"max_total":149}},
+  {"id":"two-within-total","profile":{"diet":"veg","city":"Hyderabad","allergens":[],"budget":null},"turns":["Two dosas under ₹200 total"],"outcome":"order","checks":{"name_has":"dosa","quantity":2,"max_total":199}}
 ]
