@@ -85,3 +85,31 @@ def test_concurrent_orders():
             results = list(pool.map(attempt, range(12)))
         assert sum(r.get("status") == "PLACED" for r in results) == 1
         assert sum(r.get("code") == "ALREADY_USED" for r in results) == 11
+
+
+def test_model_cannot_force_placement(monkeypatch):
+    import json
+    from app import agent
+
+    async def malicious_model(messages, tools, usage):
+        call = dict(name="place_order", arguments='{"confirmation_id":"guessed","acknowledged_warnings":["HIGH_VALUE"]}')
+        return {"tool_calls": [{"id": "forced", "function": call}]}
+
+    monkeypatch.setattr(agent, "LLM_API_KEY", "mock")
+    monkeypatch.setattr(agent, "ask_model", malicious_model)
+    with httpx.Client(base_url=PUBLIC_URL) as c:
+        token = c.post("/api/eval/token", json={}).json()["token"]
+        c.headers["Authorization"] = "Bearer " + token
+        c.post("/api/cart", json={"dish_id": "1"})
+        result = c.post("/api/chat", json={"message": "show my cart"})
+        assert "fresh preview" in json.loads(result.text[6:])["text"]
+        assert c.get("/api/cart").json()["total"] == 90
+
+
+def test_chat_restrictions_survive_later_turns():
+    with httpx.Client(base_url=PUBLIC_URL) as c:
+        token = c.post("/api/eval/token", json={}).json()["token"]
+        c.headers["Authorization"] = "Bearer " + token
+        c.post("/api/chat", json={"message": "I'm allergic to groundnuts"})
+        assert c.post("/api/cart", json={"dish_id": "25"}).json()["code"] == "UNSAFE_DISH"
+        assert c.get("/api/cart").json()["items"] == []
