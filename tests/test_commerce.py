@@ -67,6 +67,15 @@ def test_confirmation_is_required_single_use_and_private(account):
         c.place(*account, key)
 
 
+def test_spare_preview_cannot_pay_for_an_identical_new_cart(account):
+    c.add_to_cart(*account, "1")
+    spare = c.preview(*account)["confirmation_id"]
+    c.place(*account, c.preview(*account)["confirmation_id"])
+    c.add_to_cart(*account, "1")
+    with pytest.raises(Refused, match="INVALID_CONFIRMATION"):
+        c.place(*account, spare)
+
+
 def test_confirmation_expires(account):
     db, user = account
     c.add_to_cart(*account, "1")

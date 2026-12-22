@@ -7,6 +7,11 @@ def is_yes(message):
     }
 
 
+def is_cancel(message):
+    return bool(re.fullmatch(r"(?:please )?cancel(?: (?:my |the |this )?(?:last )?order| it)?(?: please)?",
+                             message.lower().strip().rstrip(".!")))
+
+
 def gate_place_order(state, turn, message):
     if not state.get("preview_id") or state["preview_turn"] >= turn:
         return None, "Show a fresh preview and wait for a reply."

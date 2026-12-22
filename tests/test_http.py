@@ -56,6 +56,22 @@ def test_chat():
         assert send("my usual")[-2]["name"] == "preview_order"
 
 
+def test_cancellation_requires_a_direct_request(monkeypatch):
+    monkeypatch.setattr("app.commerce.SECONDS_PER_STAGE", 15)
+    with httpx.Client(base_url=PUBLIC_URL) as c:
+        token = c.post("/api/eval/token", json={}).json()["token"]
+        c.headers["Authorization"] = "Bearer " + token
+
+        def send(message):
+            return c.post("/api/chat", json={"message": message}).text
+
+        send("One dosa")
+        assert "PLACED" in send("yes")
+        assert "CANCELLED" not in send("Don't cancel my order")
+        assert "CANCELLED" not in send("Can I cancel my order?")
+        assert "CANCELLED" in send("Please cancel my order")
+
+
 def test_login_and_mcp_auth():
     with httpx.Client(base_url=PUBLIC_URL) as client:
         assert client.get("/api/profile").status_code == 401

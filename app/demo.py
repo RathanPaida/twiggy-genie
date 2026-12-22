@@ -31,7 +31,7 @@ def plan(message, history, usual, order_id):
             return "preview_order", {}
         return "Order status — " + data["status"]
     if order_id and any(w in text for w in ("cancel", "track", "status")):
-        return ("cancel_order" if "cancel" in text else "get_order_status"), {"order_id": order_id}
+        return "get_order_status", {"order_id": order_id}
     if any(w in text for w in ("make it", "remove", "cart", "preview", "checkout")):
         return "get_cart", {}
     if "usual" in text and usual:

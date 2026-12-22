@@ -157,6 +157,7 @@ def place(db, user, confirmation_id, acknowledged_warnings=()):
         raise Refused("ALREADY_USED", "Already ordered")
     order = Order(id=secrets.token_urlsafe(12), user_id=user.id, snapshot=view, created_at=now())
     db.add(order)
+    db.query(Confirmation).filter_by(user_id=user.id, used=False).delete()
     db.query(CartItem).filter_by(user_id=user.id).delete()
     db.query(Cart).filter_by(user_id=user.id).delete()
     return dict(view, order_id=order.id, status="PLACED")

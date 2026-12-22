@@ -9,7 +9,7 @@ from .auth import Profile
 from .client import connect
 from .config import LLM_API_KEY, LLM_BASE_URL, LLM_MODEL
 from .db import Chat, SessionLocal, User
-from .gate import gate_place_order, is_yes, mentioned_allergens
+from .gate import gate_place_order, is_cancel, is_yes, mentioned_allergens
 
 PROMPT = """You are Twiggy Genie. Respond in the user's language, including Hinglish.
 With a dish, cuisine or taste clue, search, choose a suitable match, add it and preview.
@@ -53,15 +53,21 @@ async def run_turn(uid, token, message):
         usage = dict(prompt_tokens=0, completion_tokens=0)
         history = []
         state["turn"] = turn
-        if not is_yes(message):
+        confirm, cancel = is_yes(message), is_cancel(message)
+        if not confirm:
             state.pop("preview_id", None)
         reply = "I couldn't finish that request. Please try again."
         async with connect(token) as client:
-            if LLM_API_KEY and not is_yes(message):
+            if LLM_API_KEY and not (confirm or cancel):
                 tools = [{"type": "function", "function": dict(name=t.name, description=t.description,
                           parameters=t.input_schema)} for t in (await client.list_tools()).tools]
             for _ in range(10):
-                if is_yes(message):
+                if cancel:
+                    if not state.get("order_id"):
+                        reply = "There is no recent chat order to cancel."
+                        break
+                    calls = [("cancel_order", {"order_id": state["order_id"]}, None)]
+                elif confirm:
                     calls = [("place_order", {}, None)]
                 elif LLM_API_KEY:
                     answer = await ask_model(messages, tools, usage)
@@ -78,6 +84,9 @@ async def run_turn(uid, token, message):
                         break
                     calls = [(*action, None)]
                 for name, args, call_id in calls:
+                    if name == "cancel_order" and not cancel:
+                        reply = "To cancel your last order, say “cancel my order”."
+                        break
                     if name == "place_order":
                         args, reason = gate_place_order(state, turn, message)
                         if not args:
@@ -88,6 +97,9 @@ async def run_turn(uid, token, message):
                     yield dict(type="tool", name=name, args=args, result=data)
                     if result.is_error:
                         reply = data["error"]
+                        break
+                    if name == "cancel_order":
+                        reply = "Order cancelled."
                         break
                     if name == "preview_order":
                         state.update(preview_id=data["confirmation_id"], preview_turn=turn, warnings=data["warnings"])
