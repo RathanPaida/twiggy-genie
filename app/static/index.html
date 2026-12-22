@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Twiggy Genie · Food chat</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#123e34;--line:#d9ded4;--lime:#ddf58a;--paper:#fffefa}
+body{margin:0;background:#f5f5ed;color:var(--ink);font:16px/1.45 'Segoe UI',sans-serif}
+button,input,select{font:inherit;color:inherit;border-radius:12px;padding:12px 15px;border:1px solid var(--line);background:var(--paper);min-width:0}
+button{cursor:pointer;font-weight:600}
+button:hover{border-color:var(--ink);filter:brightness(.97)}
+button:disabled{opacity:.55;cursor:wait}
+.primary{background:var(--ink);color:white;border:0}
+h1,h2,p{margin:0}
+h1{font:normal clamp(40px,4.5vw,68px)/1.03 Georgia;letter-spacing:-.045em}
+h2{font:normal 32px Georgia;letter-spacing:-.035em}
+small,label,summary{font-size:14px;font-weight:600}
+header,main{width:min(1160px,92%);margin:auto}
+header,.row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{height:88px}
+.brand{font-size:24px;font-weight:750;letter-spacing:-1px}
+.brand i{background:var(--ink);color:var(--lime);border-radius:14px;padding:5px 10px;margin-right:8px;font-style:normal}
+main{display:grid;gap:22px;grid-template-columns:1.3fr 1fr;padding-bottom:24px}
+section,aside{background:var(--paper);border:1px solid var(--line);border-radius:26px;padding:clamp(20px,3vw,44px);min-width:0}
+.hero{background:var(--lime);display:flex;flex-direction:column;justify-content:space-between;overflow:hidden}
+.hero svg{width:100%;max-height:320px;margin:20px auto}
+form,label{display:grid;gap:7px;min-width:0}
+form{gap:16px}
+label input,label select{width:100%;font-weight:400}
+.row label{flex:1}
+.link{background:none;border:0;padding:4px;text-decoration:underline}
+#notice{color:#a12e0e}
+[hidden]{display:none!important}
+@media(max-width:740px){
+ header{height:70px}.brand{font-size:20px}
+ main{grid-template-columns:1fr;gap:12px}.hero{display:none}
+ .row{gap:7px}input,select,button{padding:11px}
+}
+</style>
+<header><div class="brand"><i>✦</i>Twiggy Genie</div><small id="account">Food ordering sandbox</small></header>
+<main id="welcome">
+<section class="hero">
+  <h1>Good food starts<br>with a little chat.</h1>
+  <svg viewBox="0 0 500 300" role="img" aria-label="A golden dosa with chutney and sambar on a leaf">
+    <g transform="rotate(-12 250 150)" stroke="#123e34" stroke-width="4" stroke-linejoin="round">
+      <path fill="#438562" d="M20 70Q225 -10 460 65L480 245Q230 290 25 227Z"/>
+      <path fill="none" d="M24 145L470 155M70 145L145 51M160 148L240 40M270 150L346 43M340 154L430 58M75 146L134 244M155 148L235 253M295 151L371 256"/>
+      <path fill="#f9b039" d="M55 100Q78 56 117 74L418 95L417 178L86 192Q36 180 55 100Z"/>
+      <ellipse cx="415" cy="136" rx="35" ry="42" fill="#ffdb87"/>
+      <ellipse cx="421" cy="139" rx="21" ry="29" fill="#b95622"/>
+      <path fill="none" stroke="#ca6d17" stroke-linecap="round" stroke-width="7" d="M100 103L199 108M267 111L354 115M80 145L127 144M155 163L263 159M282 141L326 140"/>
+      <g fill="#fffbea"><circle cx="335" cy="211" r="48"/><circle cx="221" cy="222" r="42"/></g>
+      <circle fill="#f3783d" cx="335" cy="211" r="37"/><circle fill="#faf1cb" cx="221" cy="222" r="32"/>
+      <path d="M324 199q29 4 17 21q-23 3-17-21M210 225q20-27 26-10q-6 20-26 10" fill="#438562"/>
+    </g>
+  </svg>
+  <p>Tell Genie what you’re craving. Check the cart and confirm when it looks right.</p>
+</section>
+<section>
+  <form id="auth">
+    <h2 id="title">Create an account</h2>
+    <label>Email<input type="email" name="email" autocomplete="email" required></label>
+    <label>Password<input name="password" type="password" minlength="8" placeholder="8 or more characters" required></label>
+    <div class="row" id="prefs">
+      <label>City<input name="city" value="Hyderabad" required></label>
+      <label>Diet<select name="diet"><option value="veg">Vegetarian</option><option value="nonveg">Non-veg</option><option value="eggetarian">Eggetarian</option><option value="jain">Jain</option></select></label>
+    </div>
+    <label id="allergy">Allergies<input name="allergens" placeholder="Peanuts, dairy…"></label>
+    <label id="limit">Budget in ₹<input name="budget" type="number" min="1" placeholder="Optional"></label>
+    <p id="notice" role="alert"></p>
+    <button class="primary" id="enter">Start chatting →</button>
+    <button class="link" id="switch" type="button">Already registered? Sign in</button>
+  </form>
+</section>
+</main>
+<style>
+#shop{grid-template-columns:minmax(0,2fr) minmax(300px,1fr);height:calc(100dvh - 88px)}
+#room{display:flex;flex-direction:column;gap:16px;padding:24px;min-height:0}
+#feed,aside{overflow:auto}
+#feed{flex:1;padding-right:6px;overflow-wrap:anywhere}
+#feed>*{margin-bottom:12px}
+#feed p{max-width:86%;width:fit-content;background:#f1f3eb;padding:12px 16px;border-radius:16px;white-space:pre-wrap}
+#feed .me{margin-left:auto;background:var(--ink);color:white}
+#feed .receipt{background:var(--lime)}
+#feed small{display:block}
+#suggest{display:flex;gap:8px;overflow:auto}
+#suggest button,summary{font-size:13px;white-space:nowrap;cursor:pointer}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px}
+#say{display:flex;gap:6px}
+#text{flex:1}
+aside{padding:24px}
+aside .row{margin-top:16px}
+#items{padding:18px 0;border-bottom:1px dashed #abb9ad}
+#items button{padding:2px 9px}
+#preferences{display:block;margin-top:26px}
+@media(max-width:740px){
+ #shop{height:auto;grid-template-columns:1fr}
+ #room{height:calc(100dvh - 94px);padding:14px}
+ #shop aside{grid-row:1;padding:12px 16px}
+ #shop h2{font-size:24px}
+ #items:empty,#preferences,.empty #items,.empty .row{display:none}
+ #account{font-size:12px}#account button{padding:4px}
+ #room{height:70dvh}
+}
+</style>
+<main hidden id="shop">
+  <section id="room">
+    <div id="feed" role="log"><h1>What’s cooking?</h1><p>Try a dish, a cuisine, or a budget. I’ll show you the total before you decide.</p></div>
+    <div id="suggest"><button>Masala dosa</button><button>Spicy under ₹300</button><button>My usual</button></div>
+    <form id="say"><input id="text" aria-label="Message Genie" placeholder="Ask Genie…" required maxlength="2000" autocomplete="off"><button class="primary" id="send">Send ↑</button></form>
+  </section>
+  <aside id="cart"><h2>Your cart</h2><div id="items"></div><div class="row"><b>Total</b><b id="total">₹0</b></div><small id="preferences"></small></aside>
+</main>
+<script>
+const $=id=>document.getElementById(id)
+function add(parent,tag,text,cls=''){
+  const el=document.createElement(tag)
+  el.textContent=text
+  el.className=cls
+  parent.append(el)
+  return el
+}
+async function api(path,body){
+  const res=await fetch('/api/'+path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})
+  if(res.headers.get('content-type')?.includes('text/event-stream'))return res
+  const data=await res.json()
+  if(!res.ok)throw Error(Array.isArray(data.detail)?data.detail[0].msg:data.detail)
+  return data
+}
+let login=false
+$('switch').onclick=()=>{
+  login=!login
+  for(const id of ['prefs','allergy','limit'])$(id).hidden=login
+  $('title').textContent=login?'Welcome back':'Create an account'
+  $('enter').textContent=login?'Sign in →':'Start chatting →'
+  $('switch').textContent=login?'Create a new account':'Already registered? Sign in'
+  $('notice').textContent=''
+}
+$('auth').onsubmit=async e=>{
+  e.preventDefault()
+  const data=Object.fromEntries(new FormData(e.target))
+  data.budget=Number(data.budget)||null
+  data.allergens=data.allergens.split(',').map(s=>s.trim()).filter(Boolean)
+  $('enter').disabled=true
+  try{await start(await api(login?'login':'signup',data))}
+  catch(err){$('notice').textContent=err.message}
+  finally{$('enter').disabled=false}
+}
+async function start(profile){
+  if(!profile)try{profile=await api('profile')}catch{return}
+  $('welcome').hidden=true
+  $('shop').hidden=false
+  $('account').textContent=profile.city+' · '
+  add($('account'),'button','Sign out','link').onclick=async()=>{await api('logout',{});location.reload()}
+  $('preferences').textContent=[profile.diet,...profile.allergens.map(a=>'No '+a),profile.budget?'₹'+profile.budget+' budget':''].filter(Boolean).join(' · ')
+  cart(await api('cart'))
+}
+function cart(data){
+  $('cart').classList.toggle('empty',!data.items.length)
+  $('items').textContent=data.restaurant||'Nothing here yet'
+  for(const item of data.items){
+    const row=add($('items'),'div','','row')
+    add(row,'span',item.quantity+' × '+item.name)
+    add(row,'b','₹'+item.price*item.quantity)
+    add(row,'button','×').onclick=async()=>cart(await api('cart',{dish_id:item.dish_id,mode:'set',quantity:0}))
+  }
+  $('total').textContent='₹'+data.total
+}
+function line(text,cls){
+  const node=add($('feed'),'p',text,cls)
+  $('feed').scrollTop=$('feed').scrollHeight
+  return node
+}
+function followOrder(id){
+  const stream=new EventSource('/api/orders/'+id+'/live')
+  stream.onmessage=e=>{
+    const {status,restaurant}=JSON.parse(e.data)
+    line(restaurant+' · '+status.replaceAll('_',' ').toLowerCase(),'receipt')
+    if(['CANCELLED','DELIVERED'].includes(status))stream.close()
+  }
+}
+function handle(event){
+  if(event.type!=='tool')return line(event.text)
+  const {name,args,result}=event
+  const detail=add($('feed'),'details','')
+  add(detail,'summary','↳ '+name)
+  add(detail,'pre',JSON.stringify({args,result},null,2))
+  if(result.error)return
+  if(name==='preview_order'){
+    const items=result.items.map(i=>i.quantity+' × '+i.name+'  ₹'+i.price*i.quantity)
+    line([result.restaurant,...items,'Total  ₹'+result.total,...result.warnings].join('\n'),'receipt')
+  }
+  if(name==='place_order'){
+    cart({items:[],total:0})
+    followOrder(result.order_id)
+  }else if(result.items&&!result.order_id)cart(result)
+}
+for(const button of $('suggest').children)button.onclick=()=>{
+  $('text').value=button.textContent
+  $('say').requestSubmit()
+}
+$('say').onsubmit=async e=>{
+  e.preventDefault()
+  const message=$('text').value.trim()
+  if(!message||$('send').disabled)return
+  $('text').value=''
+  $('send').disabled=true
+  line(message,'me')
+  try{
+    const response=await api('chat',{message})
+    let pending=''
+    for await(const chunk of response.body.pipeThrough(new TextDecoderStream())){
+      const parts=(pending+chunk).split('\n\n')
+      pending=parts.pop()
+      for(const part of parts)handle(JSON.parse(part.slice(6)))
+    }
+  }catch(err){line(err.message)}
+  finally{$('send').disabled=false;$('text').focus()}
+}
+start()
+</script>
+</html>

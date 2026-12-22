@@ -1,11 +1,12 @@
 import asyncio
 import json
 import logging
+from pathlib import Path
 from contextlib import asynccontextmanager
 from typing import Literal
 
 from fastapi import Depends, FastAPI, Request
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
 from .agent import run_turn
@@ -33,6 +34,11 @@ database = Depends(auth.get_db)
 @app.exception_handler(Refused)
 async def refused(request, error):
     return JSONResponse({"code": error.code, "detail": error.reason}, status_code=409)
+
+
+@app.get("/", include_in_schema=False)
+def home():
+    return FileResponse(Path(__file__).parent / "static/index.html")
 
 
 @app.get("/healthz")
