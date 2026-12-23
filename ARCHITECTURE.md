@@ -13,7 +13,7 @@ Browser  → /api/*                 ↓
 
 ## Ownership and ordering
 
-- `auth.py` hashes passwords with Argon2. A seven-day signed token travels in an HttpOnly cookie or a bearer header. Evaluation accounts receive a one-day token. MCP takes the subject from the verified token. Tool arguments never specify a user.
+- `auth.py` hashes passwords with Argon2. A seven-day signed token travels in an HttpOnly cookie or a bearer header. Evaluation accounts receive a one-day token. MCP takes the subject from the verified token. Tool arguments never specify a user. FastAPI closes the function-scoped transaction before sending its response, so the next request can immediately read a new account or cart edit.
 - `seed.py` loads an empty database at startup. Menu IDs are strings and prices are whole rupees. Missing allergy information and an explicit empty list remain distinct. The six sample cities use fictional restaurants, fixed open flags and prices.
 - `commerce.py` filters search, menu and favorites. It rechecks each cart item before preview and placement. An allergy disclosed in chat lasts through the current cart. A profile restriction lasts across orders.
 - Each edit and placement obtains a database write lock on the user row. SQLite serializes writers across the database. A preview stores the user, a random identifier, the cart fingerprint, warning codes and a ten-minute deadline. Placement recomputes the fingerprint and warnings, conditionally marks the preview used, snapshots the order and clears the cart in one transaction.
@@ -27,6 +27,10 @@ Browser  → /api/*                 ↓
 Genie stops on a successful preview. The browser displays the cart and warnings from the tool result. A later explicit yes uses the stored ID. A revision invalidates the gate. An over-budget or high-value order requires a separate second reply. No model-supplied ID or warning acknowledgment reaches placement through Genie.
 
 The page restores up to 20 user and assistant messages through authenticated `GET /api/chat`. Preview summaries include the items and warnings. Confirmation IDs, gate state and raw tool traces stay out of the restored messages.
+
+## Evaluation
+
+`evals/offline.py` configures an isolated SQLite database and loopback port before loading the app. It clears the model key for the process. The pytest suite uses the same setup. `evals/run.py` creates a new account for each scenario, reads streamed tool results and checks receipts against both catalog files. No-order cases require a search and an empty final cart. The report lists individual failures and the command exits with an error if any case fails.
 
 ## Limits
 

@@ -1,6 +1,8 @@
 # Twiggy Genie
 
-A local food-ordering simulator with a FastAPI backend, eight MCP tools and a single-page chat. It runs without a model key. The bundled dataset contains 120 fictional restaurants and 3,000 menu entries.
+A local food-ordering simulator with a FastAPI backend, eight MCP tools and a single-page chat. It runs without a model key. The bundled dataset contains 120 fictional restaurants and 3,000 menu entries across six cities.
+
+[Project status and next steps (PDF)](output/pdf/Twiggy-Genie-Project-Report.pdf) ? [Evaluation results by case](evals/results.md)
 
 ![Genie preview of a masala dosa with the tool trace and cart](docs/preview.png)
 
@@ -17,7 +19,9 @@ python -m venv .venv
 .venv\Scripts\python -m uvicorn app.main:app
 ```
 
-On macOS or Linux use `.venv/bin/python`. Startup seeds an empty database. To switch datasets, adapt `app/seed.py` to the new JSON fields and point `DATABASE_URL` at a fresh database. Running `python data/make_sample.py` replaces both JSON files with the practice data.
+On macOS or Linux use `.venv/bin/python`. Startup seeds an empty database. To switch datasets, adapt `app/seed.py` to the new JSON fields and point `DATABASE_URL` at a fresh database. Running `python data/make_sample.py` replaces both JSON files with the practice data. Startup leaves an existing database untouched. To try the new menus while keeping an older SQLite file, set `$env:DATABASE_URL = 'sqlite:///twiggy-practice-v2.db'` in PowerShell before starting the app. A new file starts with no accounts.
+
+Each city has 20 venues with 25 dishes each. Full dish names are unique across the catalog. Some base recipes appear with different sides. The generator uses fictional ingredients, prices and opening status. Tests check that regeneration matches both files, names stay distinct and all dishes have a valid restaurant and consistent labels.
 
 Sign up in Hyderabad with a ₹300 budget. Try “I’m hungry”, “Something spicy under ₹300”, “Make it two”, then “Yes”. Over-budget orders require another yes. Try “My usual” after ordering. The Speak button appears in compatible browsers on localhost or HTTPS.
 
@@ -56,18 +60,22 @@ Search with `search_restaurants` and inspect `get_menu`. Use `add_to_cart` and `
 
 ```powershell
 .venv\Scripts\python -m pytest -q
-.venv\Scripts\python -m evals.run
+.venv\Scripts\python -m evals.offline
 ```
 
-Tests start an isolated SQLite service. Evals use the running server at `PUBLIC_URL` and create a fresh account per intent. Run them on a practice database. `EVAL_PAUSE` sets a delay in seconds between requests.
+Both commands start their own local service with temporary SQLite storage and the offline planner. Pytest includes all 54 practice intents. The second command runs just those cases and writes [a row for each case](evals/results.md). A failed case produces a nonzero exit code.
 
-The offline evaluation uses the scripted planner, real HTTP and MCP calls, and a separate checker against raw menu data. These are original practice cases. The official dataset, challenge intents and companion ZIP were unavailable.
+To test an already running practice service, use `python -m evals.run` with `PUBLIC_URL` set to its address. This creates accounts and simulated orders there. Use matching catalog files and check the model settings first. `EVAL_PAUSE` sets a delay in seconds between requests.
 
-**Practice intents passed — 42/42**
+The local run on 23 December 2026 passed **106 tests**, including the chat cases below. Each case uses a fresh account, real HTTP and MCP calls and a separate checker against raw menu data. The official dataset, challenge intents and companion ZIP were unavailable.
+
+**Practice intents passed — 54/54**
 
 Model — offline. Input tokens 0, output tokens 0. Estimated cost USD 0.0000.
 
 No failed cases.
+
+The first standalone 54-case run passed 52 cases. Two newly issued tokens received HTTP 401 on the next request. Database transactions now finish before the response goes out. The rerun passed all 54 cases, and a regression test checks immediate profile access for 15 successive accounts on the same connection.
 
 The first 42-case run scored 41/42. “Two dosas under ₹150 total” produced a ₹182 order because the planner used ₹150 per portion. Dividing the available total by the requested quantity before search fixed that case. A paired case still allows two dosas under ₹200.
 
