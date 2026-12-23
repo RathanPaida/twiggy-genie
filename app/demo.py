@@ -1,16 +1,20 @@
 """Small deterministic tool planner for offline demonstrations."""
 import re
 
-FOODS = ("masala dosa", "dosa", "idli", "veg biryani", "chicken biryani", "biryani", "fried rice",
+FOODS = ("chocolate cake", "egg fried rice", "peanut chaat", "sesame toast", "mango lassi",
+         "paneer tikka", "masala dosa", "dosa", "idli", "veg biryani", "chicken biryani", "biryani", "fried rice",
          "paneer", "chaat", "dal rice", "naan", "chole", "poha", "rajma", "prawn", "lassi", "momos",
          "noodles", "thali", "fish", "kaju", "cake", "soup", "toast", "chicken tikka", "chef special",
+         "uttapam", "paniyaram", "pulao", "chow mein", "kathi roll", "paratha", "kulfi",
+         "salad", "smoothie", "milkshake", "samosa", "muffin", "chicken wings", "crab",
+         "khichdi", "upma", "rice bowl", "sandesh", "mackerel", "phirni", "dum biryani",
          "south indian", "punjabi", "chinese", "pizza", "burger")
 NUMBERS = {"one": 1, "two": 2, "three": 3, "do": 2, "ek": 1}
 
 
 def plan(message, history, usual, order_id):
     text = message.lower()
-    food = next((f for f in FOODS if f in text), "")
+    food = max((f for f in FOODS if f in text), key=len, default="")
     match = re.search(r"\b(\d+|one|two|three|do|ek)\b", text)
     count = NUMBERS.get(match[1], match[1]) if match else 1
     price = re.search(r"(?:under|below|max|₹)\s*₹?(\d+)", text)

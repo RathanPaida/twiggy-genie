@@ -28,7 +28,7 @@ async def lifespan(app):
 app = FastAPI(title="Twiggy Genie", lifespan=lifespan)
 app.include_router(auth.router)
 account = Depends(auth.current_user)
-database = Depends(auth.get_db)
+database = auth.database
 
 
 @app.exception_handler(Refused)

@@ -78,7 +78,12 @@ def bearer(request):
     return token if scheme.lower() == "bearer" else request.cookies.get("twiggy", "")
 
 
-def current_user(request: Request, db=Depends(get_db)):
+# Finish the transaction before sending a token, cookie or cart response.
+# A client can reuse its connection immediately after receiving the body.
+database = Depends(get_db, scope="function")
+
+
+def current_user(request: Request, db=database):
     uid = token_id(bearer(request))
     if not uid or not (user := db.get(User, uid)):
         raise HTTPException(401, "Sign in first")
@@ -91,7 +96,7 @@ def profile(user=Depends(current_user)):
 
 
 @router.put("/profile", response_model=Profile)
-def edit_profile(body: Profile, user=Depends(current_user), db=Depends(get_db)):
+def edit_profile(body: Profile, user=Depends(current_user), db=database):
     apply_profile(db, user, body)
     return user
 
@@ -103,7 +108,7 @@ def signed_in(response, user):
 
 
 @router.post("/signup", response_model=Profile)
-def signup(body: Signup, response: Response, db=Depends(get_db)):
+def signup(body: Signup, response: Response, db=database):
     user = User(email=body.email.casefold(), password_hash=hasher.hash(body.password))
     apply_profile(db, user, body)
     db.add(user)
@@ -115,7 +120,7 @@ def signup(body: Signup, response: Response, db=Depends(get_db)):
 
 
 @router.post("/login", response_model=Profile)
-def login(body: Login, response: Response, db=Depends(get_db)):
+def login(body: Login, response: Response, db=database):
     user = db.query(User).filter_by(email=body.email.casefold()).first()
     try:
         hasher.verify(user.password_hash if user else DUMMY_HASH, body.password)
@@ -130,7 +135,7 @@ def logout(response: Response):
 
 
 @router.post("/eval/token")
-def eval_token(body: Profile, db=Depends(get_db)):
+def eval_token(body: Profile, db=database):
     user = User(email=f"eval-{secrets.token_hex(12)}@test.local", password_hash=DUMMY_HASH)
     apply_profile(db, user, body)
     db.add(user)

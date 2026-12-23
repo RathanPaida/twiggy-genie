@@ -150,3 +150,11 @@ def test_chat_restrictions_survive_later_turns():
         c.post("/api/chat", json={"message": "I'm allergic to groundnuts"})
         assert c.post("/api/cart", json={"dish_id": "25"}).json()["code"] == "UNSAFE_DISH"
         assert c.get("/api/cart").json()["items"] == []
+
+
+def test_eval_token_can_be_used_immediately_on_same_connection():
+    with httpx.Client(base_url=PUBLIC_URL) as client:
+        for city in ["Delhi", "Pune", "Chennai"] * 5:
+            issued = client.post("/api/eval/token", json={"city": city}).raise_for_status()
+            client.headers["Authorization"] = "Bearer " + issued.json()["token"]
+            assert client.get("/api/profile").raise_for_status().json()["city"] == city
