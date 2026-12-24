@@ -146,6 +146,9 @@ async def run_turn(uid, token, message, locale='en-IN'):
                                 venues = [v for v in venues if v["restaurant_id"] == rid]
                         selected, ranked = await asyncio.to_thread(
                             semantic.ranker.choose, demo.translate(message.lower()), venues)
+                        if selected is None:
+                            reply = "No eligible dessert lists that flavor. Would you like another option?"
+                            break
                         action[1]["dish_id"] = selected["dish_id"]
                     calls = [(*action, None)]
                 for name, args, call_id in calls:

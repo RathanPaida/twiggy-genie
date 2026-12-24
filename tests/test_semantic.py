@@ -13,3 +13,10 @@ def test_food_ranking():
                    ("Plain Dosa", "Chocolate Cake", "Lentil Soup", "Mango Lassi")]}]
         dish, count = model.choose(request, venues)
         assert count == 4 and dish["name"] == expected
+
+
+def test_missing_flavor_cannot_select_an_unrelated_dessert():
+    ranker = object.__new__(semantic.Ranker)
+    choices = [{"matching_dishes": [{"name": "Fruit Custard"}]}]
+    for request in ("I want a dessert with mango", "a chocolate dessert"):
+        assert ranker.choose(request, choices) == (None, 0)

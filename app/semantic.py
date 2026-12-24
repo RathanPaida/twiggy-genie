@@ -1,6 +1,7 @@
 """Local sentence embeddings for menu ranking. No chat text leaves this server."""
 import hashlib
 import logging
+import re
 import os
 from pathlib import Path
 from urllib.request import urlopen
@@ -62,6 +63,13 @@ class Ranker:
             for dish in venue["matching_dishes"]:
                 choices.setdefault(dish["name"], dish)
         names = list(choices)[:64]
+        # Ingredient words in a dessert request are requirements, not merely
+        # similarity clues. Never substitute an unrelated sweet on a low score.
+        if re.search(r"\bdesserts?\b", message):
+            flavors = set(re.findall(r"\b(?:mango|chocolate|vanilla|strawberry|pistachio|coconut|coffee|banana|rose|almond|caramel|lemon)\b", message))
+            names = [n for n in names if all(f in n.casefold() for f in flavors)]
+            if not names:
+                return None, 0
         query = self.encode([message])[0]
         scores = []
         for start in range(0, len(names), 8):
