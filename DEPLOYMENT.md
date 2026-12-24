@@ -1,6 +1,20 @@
 # Deploy Twiggy Genie for judging
 
-The free configuration uses one Render web service and one Neon Postgres database. The browser, API and MCP tools share the same origin. The model is offline until an eligible live service is configured. The public repository contains practice data. The organizer ZIP stays on your computer.
+The free configuration uses one Render web service and one PostgreSQL database on Render or Neon. The browser, API and MCP tools share the same origin. The model is offline until an eligible live service is configured. The public repository contains practice data. The organizer ZIP stays on your computer.
+
+## Recover a Render Postgres deployment after migrations
+
+If startup reports "Expected the preloaded organizer database", use this path for Render Postgres. Skip the Neon import below.
+
+1. In Render, open the Postgres database used by the web service. Under Connect, copy the External Database URL privately.
+2. In a local PowerShell terminal in this project run the command below. Paste the URL at its hidden prompt. The importer accepts existing Twiggy tables and refuses to replace a different or partial catalog.
+
+```powershell
+.venv\Scripts\python -m app.prepare_render
+```
+
+3. After the import reports 120 restaurants and 3,000 dishes, verify the web service DATABASE_URL points to the same database. Use its internal URL for a service in the same region and account. Keep REQUIRE_ORGANIZER=1.
+4. In the web service choose Manual Deploy, then Deploy latest commit. Check /healthz for a successful response. If a different catalog is detected, stop and check the target database before making changes.
 
 ## 1. Connect the accounts
 
