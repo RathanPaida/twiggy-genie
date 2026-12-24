@@ -27,6 +27,9 @@ class User(Base):
     diet = Column(String)
     allergens = Column(JSON)
     budget = Column(Integer)
+    address_label = Column(String)
+    lat = Column(Float)
+    lon = Column(Float)
 
 
 class Restaurant(Base):
@@ -48,6 +51,7 @@ class Dish(Base):
     name = Column(String)
     description = Column(String)
     cuisine = Column(String)
+    prep_minutes = Column(Integer)
     price = Column(Integer)
     spice = Column(Integer)
     food_type = Column(String)
@@ -59,6 +63,45 @@ class Cart(Base):
     __tablename__ = "carts"
     user_id = Column(ForeignKey("users.id"), primary_key=True)
     allergens = Column(JSON, default=list)
+    share_code = Column(String, unique=True)
+    host_user_id = Column(ForeignKey("users.id"))
+    promo = Column(String)
+
+
+class CartMember(Base):
+    __tablename__ = "cart_members"
+    user_id = Column(ForeignKey("users.id"), primary_key=True)
+    cart_id = Column(ForeignKey("carts.user_id"), index=True)
+    joined_at = Column(DateTime(timezone=True), default=now)
+
+
+class PromoCode(Base):
+    __tablename__ = "promos"
+    code = Column(String, primary_key=True)
+    minimum = Column(Integer, default=0)
+    percent = Column(Integer, default=0)
+    flat = Column(Integer, default=0)
+    expiry = Column(DateTime(timezone=True))
+
+
+class AuditEvent(Base):
+    __tablename__ = "audit_events"
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer)
+    source = Column(String)
+    action = Column(String)
+    detail = Column(JSON)
+    ts = Column(DateTime(timezone=True), default=now)
+
+
+class LoginSession(Base):
+    __tablename__ = "login_sessions"
+    id = Column(String, primary_key=True)
+    user_id = Column(ForeignKey("users.id"))
+    access_id = Column(String)
+    refresh_id = Column(String)
+    expires_at = Column(DateTime(timezone=True))
+    revoked = Column(Boolean, default=False)
 
 
 class CartItem(Base):
@@ -66,6 +109,8 @@ class CartItem(Base):
     user_id = Column(ForeignKey("carts.user_id"), primary_key=True)
     dish_id = Column(ForeignKey("dishes.id"), primary_key=True)
     quantity = Column(Integer)
+    added_by_user_id = Column(ForeignKey("users.id"), primary_key=True)
+    note = Column(String(120), default="")
 
 
 class Confirmation(Base):

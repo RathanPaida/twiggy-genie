@@ -4,4 +4,5 @@ __pycache__/
 .pytest_cache/
 *.db*
 .local/
-Twiggy Genie step-by-step build guide.md
+local-docs/
+*twiggy_genie_v1.zip

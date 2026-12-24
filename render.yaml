@@ -4,7 +4,7 @@ services:
     runtime: python
     plan: free
     buildCommand: pip install -r requirements.txt
-    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    startCommand: python -m alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /healthz
     envVars:
       - key: PYTHON_VERSION
@@ -13,7 +13,11 @@ services:
         generateValue: true
       - key: DATABASE_URL
         sync: false
-      - key: PUBLIC_URL
-        sync: false
+      - key: REQUIRE_ORGANIZER
+        value: "1"
       - key: SECONDS_PER_STAGE
         value: "15"
+      - key: APP_ENV
+        value: production
+      - key: EVAL_ENABLED
+        value: "0"

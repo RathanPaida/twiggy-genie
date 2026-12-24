@@ -1,0 +1,18 @@
+name: Check configured service
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '*/10 * * * *'
+permissions: {}
+jobs:
+  health:
+    if: vars.TWIGGY_HEALTH_ORIGIN != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Check the HTTPS health endpoint
+        env:
+          ORIGIN: ${{ vars.TWIGGY_HEALTH_ORIGIN }}
+        run: |
+          curl --proto '=https' --max-time 60 --fail --silent --show-error "$ORIGIN/healthz" |
+            python -c 'import json, sys; assert json.load(sys.stdin)["ok"] is True'

@@ -3,7 +3,7 @@ import re
 
 def is_yes(message):
     return message.strip().lower().rstrip(".! ") in {
-        "yes", "yes please", "confirm", "place it", "haan", "ha", "हाँ", "yes, place it"
+        "yes", "yes please", "confirm", "place it", "haan", "ha", "हाँ", "हां", "yes, place it"
     }
 
 

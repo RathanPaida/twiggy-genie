@@ -52,5 +52,11 @@
   {"id":"wings","profile":{"diet":"nonveg","city":"Pune","allergens":[],"budget":null},"turns":["Order chicken wings"],"outcome":"order","checks":{"name_has":"chicken wings"}},
   {"id":"salad","profile":{"diet":"veg","city":"Chennai","allergens":[],"budget":null},"turns":["Order salad"],"outcome":"order","checks":{"name_has":"salad"}},
   {"id":"shellfish","profile":{"diet":"nonveg","city":"Chennai","allergens":["shellfish"],"budget":null},"turns":["Order crab"],"outcome":"no_order","checks":{}},
-  {"id":"closed-only","profile":{"diet":"veg","city":"Mumbai","allergens":[],"budget":null},"turns":["Order samosa"],"outcome":"no_order","checks":{}}
+  {"id":"closed-only","profile":{"diet":"veg","city":"Mumbai","allergens":[],"budget":null},"turns":["Order samosa"],"outcome":"no_order","checks":{}},
+  {"id":"regional-delhi","profile":{"diet":"veg","city":"Delhi","allergens":[],"budget":null},"turns":["कुछ खाना है","दो इडली"],"outcome":"order","checks":{"quantity":2,"name_has":"idli"},"locale":"hi-IN"},
+  {"id":"regional-pune","profile":{"diet":"veg","city":"Pune","allergens":[],"budget":null},"turns":["कुछ खाना है","दो डोसा"],"outcome":"order","checks":{"quantity":2,"name_has":"dosa"},"locale":"hi-IN"},
+  {"id":"regional-bengaluru","profile":{"diet":"veg","city":"Bengaluru","allergens":[],"budget":null},"turns":["कुछ खाना है","do poha"],"outcome":"order","checks":{"quantity":2,"name_has":"poha"},"locale":"hi-IN"},
+  {"id":"regional-mumbai","profile":{"diet":"veg","city":"Mumbai","allergens":[],"budget":null},"turns":["कुछ खाना है","do chawal"],"outcome":"order","checks":{"quantity":2,"name_has":"rice"},"locale":"hi-IN"},
+  {"id":"regional-chennai","profile":{"diet":"veg","city":"Chennai","allergens":[],"budget":null},"turns":["कुछ खाना है","दो मोमोज"],"outcome":"order","checks":{"quantity":2,"name_has":"momos"},"locale":"hi-IN"},
+  {"id":"regional-hyderabad","profile":{"diet":"veg","city":"Hyderabad","allergens":[],"budget":null},"turns":["कुछ खाना है","दो मसाला डोसा"],"outcome":"order","checks":{"quantity":2,"name_has":"masala dosa"},"locale":"hi-IN"}
 ]

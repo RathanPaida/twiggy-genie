@@ -74,7 +74,7 @@ def test_cart_limits_and_allergy_memory(account):
     for dish, reason in [("1", "INVALID_QUANTITY"), ("26", "MIXED_RESTAURANTS"), ("8", "UNSAFE_DISH")]:
         with pytest.raises(Refused, match=reason):
             c.add_to_cart(*account, dish)
-    assert c.add_to_cart(*account, "1", 2, "set")["total"] == 180
+    assert c.add_to_cart(*account, "1", 2, "set")["total"] == 198
     assert c.add_to_cart(*account, "1", 0, "set")["total"] == 0
 
 
@@ -133,7 +133,7 @@ def test_expensive_orders_ask_twice(account):
     for flags in ([], ["OVER_BUDGET"], ["HIGH_VALUE"]):
         with pytest.raises(Refused, match="NEEDS_SECOND_CONFIRMATION"):
             c.place(*account, key, flags)
-    assert c.place(*account, key, ["OVER_BUDGET", "HIGH_VALUE"])["total"] == 2100
+    assert c.place(*account, key, ["OVER_BUDGET", "HIGH_VALUE"])["total"] == 2214
 
 
 @pytest.mark.parametrize("age,stage", [(0, "PLACED"), (1, "ACCEPTED"), (2, "PREPARING"),

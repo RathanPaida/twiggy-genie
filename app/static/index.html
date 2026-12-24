@@ -101,170 +101,97 @@ aside .row{margin-top:16px}
  #room{height:70dvh;padding:14px}
  #shop aside{grid-row:1;padding:12px 16px}
  #shop h2{font-size:24px}
- #items:empty,#preferences,.empty #items,.empty .row{display:none}
+ #items:empty,#preferences,.empty #items,.empty #bill{display:none}
  #account{font-size:12px}#account button{padding:4px}
  #say button{padding:10px 8px}
 }
 </style>
+<style>
+#actions{display:flex;gap:6px;flex-wrap:wrap}
+#actions button,#locale,.mini,dialog button,#cart button{font-size:14px;padding:7px 11px}
+dialog{width:min(780px,96vw);max-height:90dvh;padding:22px;border:1px solid var(--line);border-radius:20px;color:var(--ink);background:var(--paper)}
+dialog::backdrop{background:#0c332c66}
+dialog>.row{margin-bottom:16px}
+dialog .row{flex-wrap:wrap}
+dialog label{min-width:110px}
+#filters{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px}
+#filters label{display:flex;align-items:center;gap:4px;min-width:auto}
+#filters input[type=checkbox]{width:auto}
+#find{flex:1;min-width:140px}
+.venue{border:1px solid var(--line);padding:12px;border-radius:17px;margin:10px 0}
+.venue>summary{white-space:normal;font-size:15px}
+.food{display:grid;grid-template-columns:1fr auto;gap:6px 10px;align-items:center;border-top:1px solid var(--line);margin-top:10px;padding-top:10px}
+.food small{color:#527162;font-weight:400}
+.food button{grid-row:span 2}
+.chip{display:inline-block;font-size:12px;border-radius:6px;padding:2px 6px;background:#edf3d8;margin:2px}
+.chip.risk{background:#ffecdb}
+#menuMsg,#problem,.warning{color:#9e390f}
+#bill>div,.split{display:flex;justify-content:space-between;font-size:14px;margin:6px 0}
+#bill{padding:6px 0}
+#promo{display:flex;gap:5px;margin:14px 0}
+#promo input{width:100%;padding:6px}
+#tracker{background:#f1f6df;border-radius:14px;padding:12px;position:sticky;top:0;z-index:2;margin-bottom:14px}
+#steps{display:flex;gap:3px;margin:6px 0}
+#steps span{flex:1;border-top:5px solid #ced8ca;font-size:11px;padding-top:5px;overflow-wrap:anywhere;text-align:center}
+#steps .done{border-color:#176148;font-weight:bold}
+#items input{padding:6px 8px;width:100%;font-size:14px;margin-top:6px}
+#items .row{flex-wrap:wrap}
+#cart h2{font-size:26px}
+#cart .group{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:14px}
+#account{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:end}
+#locale{max-width:90px}
+#groupCode{font-size:15px;letter-spacing:1px}
+#errorBar:not(:empty){padding:8px;background:#fff1df;color:#8f3417;border-radius:8px}
+@media(max-width:740px){#say{flex-wrap:wrap}#text{min-width:120px}#room{height:76dvh}#actions button{font-size:13px}header{height:auto;min-height:72px}.brand{white-space:nowrap}#locale{max-width:78px}#cart #preferences{display:block;margin-top:12px}}
+</style>
+<dialog id="panel" aria-labelledby="panelTitle">
+  <div class="row"><h2 id="panelTitle"></h2><button id="closePanel">Close</button></div>
+  <p id="problem" role="alert"></p>
+  <div id="browse" hidden>
+    <form id="filters">
+      <input id="find" placeholder="Dish or restaurant" aria-label="Dish or restaurant">
+      <select id="sort" aria-label="Sort"><option value="eta">Fastest</option><option value="price">Lowest price</option><option value="spice">Spiciest</option></select>
+      <button class="primary">Search</button>
+      <label><input type="checkbox" id="cheap">Under ₹150</label>
+      <label><input type="checkbox" id="jain">Jain only</label>
+      <label><input type="checkbox" id="hot">Spicy 4+</label>
+      <label><input type="checkbox" id="closed">Include closed</label>
+    </form>
+    <p id="menuMsg" role="status"></p><div id="venues"></div>
+  </div>
+  <form id="editPrefs" hidden>
+    <div class="row"><label>City<select name="city" id="editCity"></select></label>
+    <label>Diet<select name="diet"><option value="veg">Vegetarian</option><option value="jain">Jain</option><option value="eggetarian">Eggetarian</option><option value="nonveg">Non-veg</option></select></label></div>
+    <label>Allergies, comma separated<input name="allergens"></label>
+    <label>Budget in ₹ including fees<input type="number" name="budget" min="1"></label>
+    <label>Delivery area<select id="area"></select></label>
+    <label>Address label<input name="address_label" maxlength="80"></label>
+    <div class="row"><label>Latitude<input name="lat" type="number" min="-90" max="90" step="any"></label>
+    <label>Longitude<input name="lon" type="number" min="-180" max="180" step="any"></label></div>
+    <button class="primary">Save preferences</button>
+  </form>
+  <div id="past" hidden></div>
+  <div id="sharing" hidden><p>Every dish must work for everyone. The host checks out. Clearing ends the group.</p>
+    <button id="createGroup">Create group</button>
+    <form id="joinGroup"><label>Invitation code<input name="code" required minlength="6" maxlength="6"></label><button>Join group</button></form>
+  </div>
+</dialog>
 <main hidden id="shop">
   <section id="room">
+    <div id="actions"><button id="explore">Explore</button><button id="settings">Preferences</button><button id="orders">Orders</button><button id="groups">Group cart</button></div>
+    <div id="errorBar" role="alert"></div>
     <div id="feed" role="log"><h1>What’s cooking?</h1><p>Try a dish, a cuisine, or a budget. I’ll show you the total before you decide.</p></div>
     <div id="suggest"><button>Masala dosa</button><button>Spicy under ₹300</button><button>My usual</button></div>
-    <form id="say"><input id="text" aria-label="Message Genie" placeholder="Ask Genie…" required maxlength="2000" autocomplete="off"><button class="primary" id="send">Send ↑</button></form>
+    <form id="say"><input id="text" aria-label="Message Genie" placeholder="Ask Genie…" required maxlength="2000" autocomplete="off"><select id="locale" aria-label="Voice language"><option value="en-IN">English</option><option value="hi-IN">हिन्दी</option></select><button class="primary" id="send">Send ↑</button></form>
   </section>
-  <aside id="cart"><h2>Your cart</h2><div id="items"></div><div class="row"><b>Total</b><b id="total">₹0</b></div><small id="preferences"></small></aside>
+  <aside id="cart">
+    <div id="tracker" hidden></div>
+    <div class="row"><h2>Your cart</h2><button id="refreshCart">Refresh</button></div>
+    <div id="groupCode"></div><div id="items"></div><div id="bill"></div>
+    <div class="row"><b>Total</b><b id="total">₹0</b></div>
+    <form id="promo" hidden><input aria-label="Promo code" placeholder="Promo code" maxlength="40"><button>Apply</button></form>
+    <div id="cartActions" class="group"></div><small id="preferences"></small>
+  </aside>
 </main>
-<script>
-const $=id=>document.getElementById(id)
-function add(parent,tag,text,cls=''){
-  const el=document.createElement(tag)
-  el.textContent=text
-  el.className=cls
-  parent.append(el)
-  return el
-}
-async function api(path,body){
-  const res=await fetch('/api/'+path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})
-  if(res.headers.get('content-type')?.includes('text/event-stream'))return res
-  const data=await res.json()
-  if(!res.ok)throw Error(Array.isArray(data.detail)?data.detail[0].msg:data.detail)
-  return data
-}
-let login=false
-$('switch').onclick=()=>{
-  login=!login
-  for(const id of ['prefs','allergy','limit']){
-    $(id).hidden=login
-    $(id).querySelectorAll('input,select').forEach(field=>field.disabled=login)
-  }
-  $('title').textContent=login?'Welcome back':'Create an account'
-  $('enter').textContent=login?'Sign in →':'Start chatting →'
-  $('switch').textContent=login?'Create a new account':'Already registered? Sign in'
-  $('notice').textContent=''
-}
-$('auth').onsubmit=async e=>{
-  e.preventDefault()
-  const data=Object.fromEntries(new FormData(e.target))
-  data.budget=Number(data.budget)||null
-  data.allergens=(data.allergens||'').split(',').map(s=>s.trim()).filter(Boolean)
-  $('enter').disabled=true
-  try{await start(await api(login?'login':'signup',data))}
-  catch(err){$('notice').textContent=err.message}
-  finally{$('enter').disabled=false}
-}
-async function start(profile){
-  if(!profile)try{profile=await api('profile')}catch{return}
-  $('welcome').hidden=true
-  $('shop').hidden=false
-  $('account').textContent=profile.city+' · '
-  add($('account'),'button','Sign out','link').onclick=async()=>{await api('logout',{});location.reload()}
-  $('preferences').textContent=[profile.diet,...profile.allergens.map(a=>'No '+a),profile.budget?'₹'+profile.budget+' budget':''].filter(Boolean).join(' · ')
-  const [basket,history]=await Promise.all([api('cart'),api('chat')])
-  cart(basket)
-  for(const msg of history.messages)line(msg.content,msg.role==='user'?'me':'')
-  if(history.order_id)followOrder(history.order_id)
-}
-function cart(data){
-  $('cart').classList.toggle('empty',!data.items.length)
-  $('items').textContent=data.restaurant||'Nothing here yet'
-  for(const item of data.items){
-    const row=add($('items'),'div','','row')
-    add(row,'span',item.quantity+' × '+item.name)
-    add(row,'b','₹'+item.price*item.quantity)
-    const controls=add(row,'div','','controls')
-    for(const [label,delta] of [['−',-1],['+',1]]){
-      const button=add(controls,'button',label)
-      button.setAttribute('aria-label',(delta<0?'Decrease ':'Increase ')+item.name)
-      button.disabled=item.quantity+delta>20
-      button.onclick=async()=>{
-        if($('send').disabled)return
-        $('send').disabled=true
-        try{cart(await api('cart',{dish_id:item.dish_id,mode:'set',quantity:item.quantity+delta}))}
-        catch(err){line(err.message)}
-        finally{$('send').disabled=false}
-      }
-    }
-  }
-  if(data.items.length)add($('items'),'button','Review cart','link').onclick=()=>send('Preview my cart')
-  $('total').textContent='₹'+data.total
-}
-function line(text,cls){
-  const node=add($('feed'),'p',text,cls)
-  $('feed').scrollTop=$('feed').scrollHeight
-  return node
-}
-function followOrder(id){
-  const stream=new EventSource('/api/orders/'+id+'/live')
-  stream.onmessage=e=>{
-    const {status,restaurant}=JSON.parse(e.data)
-    line(restaurant+' · '+status.replaceAll('_',' ').toLowerCase(),'receipt')
-    if(['CANCELLED','DELIVERED'].includes(status))stream.close()
-  }
-}
-function handle(event){
-  if(event.type!=='tool'){
-    line(event.text)
-    if(speak&&window.speechSynthesis)speechSynthesis.speak(new SpeechSynthesisUtterance(event.text))
-    return
-  }
-  const {name,args,result}=event
-  const detail=add($('feed'),'details','')
-  add(detail,'summary','↳ '+name)
-  add(detail,'pre',JSON.stringify({args,result},null,2))
-  if(result.error)return
-  if(name==='preview_order'){
-    const items=result.items.map(i=>i.quantity+' × '+i.name+'  ₹'+i.price*i.quantity)
-    line([result.restaurant,...items,'Total  ₹'+result.total,...result.warnings].join('\n'),'receipt')
-  }
-  if(name==='place_order'){
-    cart({items:[],total:0})
-    followOrder(result.order_id)
-  }else if(result.items&&!result.order_id)cart(result)
-}
-function send(text){
-  if($('send').disabled)return
-  $('text').value=text
-  $('say').requestSubmit()
-}
-for(const button of $('suggest').children)button.onclick=()=>send(button.textContent)
-$('say').onsubmit=async e=>{
-  e.preventDefault()
-  const message=$('text').value.trim()
-  if(!message||$('send').disabled)return
-  $('text').value=''
-  $('send').disabled=true
-  line(message,'me')
-  try{
-    const response=await api('chat',{message})
-    let pending=''
-    for await(const chunk of response.body.pipeThrough(new TextDecoderStream())){
-      const parts=(pending+chunk).split('\n\n')
-      pending=parts.pop()
-      for(const part of parts)handle(JSON.parse(part.slice(6)))
-    }
-  }catch(err){line(err.message)}
-  finally{speak=false;$('send').disabled=false;$('text').focus()}
-}
-let speak=false
-const Speech=window.SpeechRecognition||window.webkitSpeechRecognition
-if(Speech&&window.isSecureContext){
-  const mic=add($('say'),'button','Speak')
-  mic.type='button'
-  const ear=new Speech()
-  ear.lang='en-IN'
-  mic.onclick=()=>{
-    if($('send').disabled)return
-    mic.disabled=true
-    ear.start()
-  }
-  ear.onend=()=>mic.disabled=false
-  ear.onerror=()=>line('I couldn’t hear that. You can type your request instead.')
-  ear.onresult=e=>{
-    speak=true
-    send(e.results[0][0].transcript)
-  }
-}
-new ResizeObserver(()=>{$('feed').scrollTop=$('feed').scrollHeight}).observe($('feed'))
-start()
-</script>
+<script src="/shop.js"></script>
 </html>

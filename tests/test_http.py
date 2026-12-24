@@ -14,7 +14,7 @@ def test_mcp_tools():
 
     async def check():
         async with connect(token) as client:
-            assert len((await client.list_tools()).tools) == 8
+            assert len((await client.list_tools()).tools) == 14
             fake = await client.call_tool("place_order", {"confirmation_id": "fake"})
             assert fake.is_error and "INVALID_CONFIRMATION" in fake.content[0].text
 
@@ -140,7 +140,7 @@ def test_model_cannot_force_placement(monkeypatch):
         c.post("/api/cart", json={"dish_id": "1"})
         result = c.post("/api/chat", json={"message": "show my cart"})
         assert "fresh preview" in json.loads(result.text[6:])["text"]
-        assert c.get("/api/cart").json()["total"] == 90
+        assert c.get("/api/cart").json()["total"] == 104
 
 
 def test_chat_restrictions_survive_later_turns():

@@ -1,4 +1,5 @@
 """Start an isolated loopback service for practice evaluations and tests."""
+import argparse
 import logging
 import os
 import socket
@@ -16,7 +17,8 @@ def configure():
     temp = tempfile.TemporaryDirectory()
     os.environ["DATABASE_URL"] = "sqlite:///" + (Path(temp.name) / "test.db").as_posix()
     os.environ["JWT_SECRET"] = "local-test-only" * 3
-    os.environ["LLM_API_KEY"] = ""
+    os.environ.update(REQUIRE_ORGANIZER="0", LLM_API_KEY="", REDIS_URL="", EVAL_ENABLED="1", EVAL_ADMIN_KEY="", APP_ENV="local")
+    os.environ["TWIGGY_CATALOG"] = os.getenv("OFFLINE_CATALOG", "")
     os.environ["SECONDS_PER_STAGE"] = "1"
     sock = socket.socket()
     sock.bind(("127.0.0.1", 0))
@@ -49,6 +51,10 @@ def server(temp, sock):
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--catalog", help="Organizer ZIP or directory containing the three JSON files")
+    args = parser.parse_args()
+    os.environ["OFFLINE_CATALOG"] = args.catalog or ""
     logging.basicConfig(level=logging.WARNING)
     logging.getLogger("httpx").setLevel(logging.WARNING)
     with server(*configure()):
