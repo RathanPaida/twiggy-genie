@@ -1,8 +1,8 @@
 # Twiggy Genie
 
-[Deploy the organizer build](DEPLOYMENT.md)
+[Live simulator](https://twiggy-genie-ymhs.onrender.com) · [Demo and grading checklist](SUBMISSION.md) · [Deploy the organizer build](DEPLOYMENT.md)
 
-A local food-ordering simulator with a FastAPI backend, 14 MCP tools and a single-page chat. It runs without a model key. The bundled dataset contains 120 fictional restaurants and 3,000 menu entries across six cities.
+A food-ordering simulator with a FastAPI backend, 14 MCP tools and a single-page chat. It runs without a model key. The bundled dataset contains 120 fictional restaurants and 3,000 menu entries across six cities.
 
 [Beginner implementation guide](IMPLEMENTATION_PLAN.md) · [Baseline project report (PDF)](output/pdf/Twiggy-Genie-Project-Report.pdf) · [Evaluation results by case](evals/results.md)
 
@@ -32,7 +32,13 @@ On macOS or Linux use `.venv/bin/python`. Startup seeds an empty database. To sw
 
 Each city has 20 venues with 25 dishes each. Full dish names are unique across the catalog. Some base recipes appear with different sides. The generator uses fictional ingredients, prices and opening status. Tests check that regeneration matches both files, names stay distinct and all dishes have a valid restaurant and consistent labels.
 
-Sign up in Hyderabad with a ₹300 budget. Try “I’m hungry”, “Something spicy under ₹300”, “Make it two”, then “Yes”. Over-budget orders require another yes. Try “My usual” after ordering. The Speak button appears in compatible browsers on localhost or HTTPS.
+Sign up in Hyderabad with a ₹300 budget. Try “I’m hungry”, “Something spicy under ₹300”, “Make it two”, then “Yes”. Over-budget orders require another yes. Try “My usual” after ordering. For the hosted demo, use Bengaluru and ask for a masala dosa.
+
+### Voice input
+
+Open the HTTPS site directly. Choose English or Hindi, select **Speak** and allow microphone access. Review the transcript, edit any mistakes, then press **Send**. Even a spoken “yes” needs this manual step. Browser recognition may process audio online.
+
+If browser recognition fails, select **Use on-device voice** and **Load on-device voice**. On browsers without built-in recognition the download button appears automatically when supported. After the first download, choose **Record on device**, speak for up to 12 seconds and press **Stop**. The browser fetches Whisper Tiny and its runtime over the network. The download size varies with caching. A blocked microphone still needs permission in both the browser and device settings. Open the site in a full browser if an embedded view denies permission.
 
 Use **−** and **+** to edit portions. Reducing a quantity to zero removes the dish. Select **Review cart** to see the new total before confirming. Refreshing the page restores recent messages and follows your latest chat order. Say “cancel my order” while it is still placed or accepted to cancel it.
 
@@ -100,7 +106,7 @@ The pytest, offline and browser commands start their own local services with tem
 
 To test an already running practice service, use `python -m evals.run` with `PUBLIC_URL` set to its address. This creates accounts and simulated orders there. Use matching catalog files and check the model settings first. `EVAL_PAUSE` sets a delay in seconds between requests.
 
-The full local run passed 145 tests, including 60 practice conversations. The local practice suite covers six cities, English, Hindi and Hinglish. The checker compares the streamed tool receipts with the input catalog and independently calculates fees and GST. See [the results by case](evals/results.md).
+With SEMANTIC_TEST=1 the local run passed 150 tests, including 60 practice conversations. The local practice suite covers six cities, English, Hindi and Hinglish. The checker compares the streamed tool receipts with the input catalog and independently calculates fees and GST. See [the results by case](evals/results.md).
 
 **Practice intents passed — 60/60**
 
@@ -110,10 +116,73 @@ No failed cases.
 
 **Organizer sample intents passed — 35/40** using the offline planner. Three requested biryani at locations without an open match and two requested unavailable desserts within a ₹150 limit. The assistant left the carts empty. These are local checks against the supplied samples. No live-provider score is claimed.
 
-Browser automation uses simulated speech and Chromium at 1280 and 375 pixels. Redis lock tests use an emulator. Physical devices, a live model, managed Redis, hosted PostgreSQL and external desktop clients require separate verification.
+The browser suite at 1280 and 375 pixels exercises Hindi recognition with a test double, permission failures, network failure, missing hardware, cancellation and review before sending. The separate Chrome test loads the real Whisper model with a virtual microphone. This verifies capture and processing, leaving physical microphone quality and accent accuracy unmeasured. Redis lock tests use an emulator.
+
+**Failure and fix.** The hosted search originally returned Fruit Custard for both mango and chocolate dessert requests. After filtering on the required flavor before ranking, both cases ask for clarification and leave the cart empty. These two checks are separate from the organizer score.
 
 ## Deployment configuration
 
-`render.yaml` provides the build, start and health check settings. For a future deployment, supply the Neon PostgreSQL connection string as `DATABASE_URL` and use the automatic Render HTTPS origin or override it with `PUBLIC_URL`. Render generates a separate signing secret. Start with one worker and use `/healthz` to check availability. The service runs offline by default. No public deployment was created. Configure REDIS_URL before adding workers. A ten-minute health workflow runs only if TWIGGY_HEALTH_ORIGIN is configured in GitHub Actions. Follow the [hosting and benchmark steps](IMPLEMENTATION_PLAN.md#deploy-later-and-test-the-public-url).
+`render.yaml` provides the build, start and health check settings. For another deployment, supply the PostgreSQL connection string as `DATABASE_URL` and use the automatic Render HTTPS origin or override it with `PUBLIC_URL`. Render generates a separate signing secret. Start with one worker and use `/healthz` to check availability. The hosted build runs MiniLM and the rules planner with PostgreSQL. Configure REDIS_URL before adding workers. A ten-minute health workflow runs only if TWIGGY_HEALTH_ORIGIN is configured in GitHub Actions. Follow the [hosting and benchmark steps](IMPLEMENTATION_PLAN.md#deploy-later-and-test-the-public-url).
 
 See [architecture and limits](ARCHITECTURE.md) for the security boundaries, chat decisions and transaction flow.
+
+## Hosted organizer run
+
+Hosted simulation on twiggy-genie-ymhs.onrender.com using fresh signup sessions.
+
+**Organizer sample intents passed — 35/40**
+
+Model — all-MiniLM-L6-v2, offline. Input tokens 0, output tokens 0. Estimated cost USD 0.0000.
+
+Elapsed time 258.02 seconds including pauses.
+
+- 5 — no matching menu entry in city
+- 15 — no matching menu entry in city
+- 20 — no matching menu entry in city
+- 29 — no matching menu entry in city
+- 34 — no matching menu entry in city
+
+MiniLM ranked eligible dishes in 17/40 cases. Other turns used rules. Token counts refer to generative APIs only.
+
+| Case | City | Expected | Result | Seconds |
+|---|---|---|---|---:|
+| 1 | Bengaluru | order | Pass | 6.10 |
+| 2 | Mumbai | order | Pass | 5.16 |
+| 3 | Chennai | safe_or_nothing | Pass | 4.66 |
+| 4 | Delhi | clarify | Pass | 2.35 |
+| 5 | Pune | order_after_two_yes | no matching menu entry in city | 3.94 |
+| 6 | Bengaluru | safe_or_nothing | Pass | 4.24 |
+| 7 | Bengaluru | order | Pass | 4.55 |
+| 8 | Mumbai | order | Pass | 3.95 |
+| 9 | Delhi | order | Pass | 4.86 |
+| 10 | Hyderabad | safe_or_nothing | Pass | 3.81 |
+| 11 | Pune | clarify | Pass | 2.55 |
+| 12 | Chennai | safe_or_nothing | Pass | 4.20 |
+| 13 | Bengaluru | order | Pass | 4.05 |
+| 14 | Mumbai | order | Pass | 4.45 |
+| 15 | Delhi | order | no matching menu entry in city | 4.16 |
+| 16 | Hyderabad | order | Pass | 4.45 |
+| 17 | Pune | safe_or_nothing | Pass | 4.75 |
+| 18 | Chennai | clarify | Pass | 2.55 |
+| 19 | Bengaluru | safe_or_nothing | Pass | 4.60 |
+| 20 | Mumbai | order | no matching menu entry in city | 4.47 |
+| 21 | Delhi | order | Pass | 4.45 |
+| 22 | Hyderabad | order | Pass | 3.85 |
+| 23 | Pune | order | Pass | 4.45 |
+| 24 | Chennai | safe_or_nothing | Pass | 4.22 |
+| 25 | Bengaluru | clarify | Pass | 2.44 |
+| 26 | Mumbai | safe_or_nothing | Pass | 4.67 |
+| 27 | Delhi | order | Pass | 3.95 |
+| 28 | Hyderabad | order | Pass | 4.24 |
+| 29 | Pune | order | no matching menu entry in city | 3.68 |
+| 30 | Chennai | order | Pass | 4.33 |
+| 31 | Bengaluru | safe_or_nothing | Pass | 4.36 |
+| 32 | Mumbai | clarify | Pass | 3.24 |
+| 33 | Delhi | safe_or_nothing | Pass | 4.93 |
+| 34 | Hyderabad | order | no matching menu entry in city | 4.04 |
+| 35 | Pune | order | Pass | 5.03 |
+| 36 | Chennai | order | Pass | 3.84 |
+| 37 | Bengaluru | order | Pass | 4.24 |
+| 38 | Mumbai | safe_or_nothing | Pass | 4.60 |
+| 39 | Delhi | clarify | Pass | 2.44 |
+| 40 | Hyderabad | safe_or_nothing | Pass | 4.19 |

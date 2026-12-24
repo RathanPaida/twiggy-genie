@@ -2,7 +2,9 @@
 import json
 import os
 import re
+import secrets
 from pathlib import Path
+from urllib.parse import urlsplit
 from time import sleep, perf_counter
 from math import radians, sin, cos, asin, sqrt
 from app.seed import catalog_file
@@ -93,9 +95,23 @@ def violations(case, order):
 
 
 def evaluate(client, case, usage, models):
+    if os.getenv("HOSTED_SIGNUP_TEST") == "1":
+        client.cookies.clear()
+        signup = dict(case["profile"], email=f"smoke-{secrets.token_hex(10)}@example.org",
+                      password=secrets.token_urlsafe(24))
+        client.post("/api/signup", json=signup).raise_for_status()
+    else:
+        issue_token(client, case)
+    return check_turns(client, case, usage, models)
+
+
+def issue_token(client, case):
     headers = {"X-Eval-Admin-Key": os.getenv("EVAL_ADMIN_KEY", "")}
     token = client.post("/api/eval/token", json=case["profile"], headers=headers).raise_for_status().json()["token"]
     client.headers["Authorization"] = "Bearer " + token
+
+
+def check_turns(client, case, usage, models):
     expected, turns = case["outcome"], case["turns"]
     touched = searched = previewed = False
     unavailable = ""
@@ -161,9 +177,18 @@ def main():
     table = ["| Case | City | Expected | Result | Seconds |", "|---|---|---|---|---:|"]
     start = perf_counter()
     with httpx.Client(base_url=PUBLIC_URL, timeout=120) as client:
+        hosted = os.getenv("HOSTED_SIGNUP_TEST") == "1"
+        if hosted and not PUBLIC_URL.startswith("https://"):
+            raise ValueError("Supply an HTTPS test service")
+        last_start = None
         for case in cases:
+            if hosted:
+                if last_start is not None:
+                    sleep(max(0, 6.5 - (perf_counter() - last_start)))
+                print("Checking case", case["id"], flush=True)
             case_models = set()
             before = perf_counter()
+            last_start = before
             try:
                 problem = evaluate(client, case, usage, case_models)
             except httpx.HTTPStatusError as exc:
@@ -190,6 +215,9 @@ def main():
             raise RuntimeError("No MiniLM inference observed")
     report = "\n\n".join(lines) + "\n\n" + "\n".join(table) + "\n"
     prefix = "semantic-" if os.getenv("SEMANTIC_SEARCH") == "1" else ""
+    if hosted:
+        prefix = "hosted-" + prefix
+        report = f"Hosted simulation on {urlsplit(PUBLIC_URL).hostname} using fresh signup sessions.\n\n" + report
     (HERE / (prefix + ("organizer-results.md" if official else "results.md"))).write_text(report, encoding="utf8")
     print(report)
     return int(bool(failures))
