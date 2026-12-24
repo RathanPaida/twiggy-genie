@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 
 from .agent import run_turn
 
-from . import auth, commerce
+from . import auth, commerce, semantic
 from .db import Chat, SessionLocal, Order, as_utc, now
 from .controls import audit, refusal, limit
 from .guards import Refused
@@ -22,6 +22,7 @@ from .seed import seed
 @asynccontextmanager
 async def lifespan(app):
     seed()
+    await asyncio.to_thread(semantic.initialize)
     async with mcp.session_manager.run():
         yield
 

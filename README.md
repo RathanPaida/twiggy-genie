@@ -79,6 +79,14 @@ Search with `search_restaurants` and inspect `get_menu`. Use `add_to_cart` and `
 
 The other tools are `create_group_cart`, `join_group_cart`, `apply_promo`, `add_combo`, `clear_cart` and `list_orders`. The first two create or join a shared order. Ask before clearing because it also ends the group.
 
+## Self-hosted semantic matching
+
+On Render, chat ranks eligible search results using the Apache-2.0 [all-MiniLM-L6-v2 model](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2). The service fetches a pinned quantized ONNX file and tokenizer at startup and verifies their hashes. Inference runs on CPU. Chat text stays on the server in this mode. No generative model is involved. The rule-based planner and MCP tools handle constraints, checkout, confirmations and cancellations. Explicit price, speed and spice sorts keep their own priority.
+
+Set `SEMANTIC_SEARCH=1` locally to enable ranking or `SEMANTIC_SEARCH=0` to disable it on Render. When weights are unavailable the app keeps rule-based ordering. The final chat event reports the actual model and candidate count. A configured external model takes precedence.
+
+Run `python -m evals.offline --semantic --catalog PATH_TO_ZIP` to reproduce the [isolated organizer results](evals/semantic-organizer-results.md). The runner uses a temporary database. Set `SEMANTIC_TEST=1` for the optional model tests.
+
 ## Verification
 
 ```powershell

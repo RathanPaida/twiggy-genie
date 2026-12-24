@@ -157,17 +157,22 @@ def main():
     cases = list(organizer_cases()) if official else CASES
     usage = dict(prompt_tokens=0, completion_tokens=0)
     failures, models = [], set()
+    ranked_cases = 0
     table = ["| Case | City | Expected | Result | Seconds |", "|---|---|---|---|---:|"]
     start = perf_counter()
     with httpx.Client(base_url=PUBLIC_URL, timeout=120) as client:
         for case in cases:
+            case_models = set()
             before = perf_counter()
             try:
-                problem = evaluate(client, case, usage, models)
+                problem = evaluate(client, case, usage, case_models)
             except httpx.HTTPStatusError as exc:
                 problem = f"HTTP {exc.response.status_code} on {exc.request.url.path}"
             except (httpx.HTTPError, ValueError, KeyError) as exc:
                 problem = type(exc).__name__
+            models.update(case_models)
+            if "all-MiniLM-L6-v2" in case_models:
+                ranked_cases += 1
             table.append(f"| {case['id']} | {case['profile']['city']} | {case['outcome']} | {problem or 'Pass'} | {perf_counter()-before:.2f} |")
             if problem:
                 failures.append(f"- {case['id']} — {problem}")
@@ -178,8 +183,14 @@ def main():
              f"output tokens {usage['completion_tokens']}. Estimated cost USD {cost:.4f}.",
              f"Elapsed time {perf_counter()-start:.2f} seconds including pauses.",
              "\n".join(failures) or "No failed cases."]
+    if os.getenv("SEMANTIC_SEARCH") == "1":
+        lines.append(f"MiniLM ranked eligible dishes in {ranked_cases}/{len(cases)} cases. "
+                     "Other turns used rules. Token counts refer to generative APIs only.")
+        if not ranked_cases:
+            raise RuntimeError("No MiniLM inference observed")
     report = "\n\n".join(lines) + "\n\n" + "\n".join(table) + "\n"
-    (HERE / ("organizer-results.md" if official else "results.md")).write_text(report, encoding="utf8")
+    prefix = "semantic-" if os.getenv("SEMANTIC_SEARCH") == "1" else ""
+    (HERE / (prefix + ("organizer-results.md" if official else "results.md"))).write_text(report, encoding="utf8")
     print(report)
     return int(bool(failures))
 

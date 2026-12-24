@@ -6,7 +6,7 @@ from .controls import turn_lock
 
 import httpx
 
-from . import commerce, demo
+from . import commerce, demo, semantic
 from .auth import Profile
 from .client import connect
 from .config import LLM_API_KEY, LLM_BASE_URL, LLM_MODEL
@@ -88,6 +88,7 @@ async def run_turn(uid, token, message, locale='en-IN'):
                     {"role": "user", "content": message}]
         usage = dict(prompt_tokens=0, completion_tokens=0)
         history = []
+        ranked = 0
         state["turn"] = turn
         confirm, cancel = is_yes(message), is_cancel(message)
         if not confirm:
@@ -131,6 +132,21 @@ async def run_turn(uid, token, message, locale='en-IN'):
                     if isinstance(action, str):
                         reply = action
                         break
+                    if (semantic.ranker and action[0] == "add_to_cart" and history
+                            and history[-1][0] == "search_restaurants"
+                            and not re.search(r"cheapest|fastest|spiciest", message, re.I)):
+                        venues = history[-1][1]["restaurants"]
+                        if len(venues) > 1:
+                            current = await client.call_tool("get_cart", {})
+                            if current.is_error:
+                                reply = "Please refresh the cart before retrying."
+                                break
+                            rid = current.structured_content.get("restaurant_id")
+                            if rid and any(v["restaurant_id"] == rid for v in venues):
+                                venues = [v for v in venues if v["restaurant_id"] == rid]
+                        selected, ranked = await asyncio.to_thread(
+                            semantic.ranker.choose, demo.translate(message.lower()), venues)
+                        action[1]["dish_id"] = selected["dish_id"]
                     calls = [(*action, None)]
                 for name, args, call_id in calls:
                     if name == "clear_cart" and message.strip().lower() not in ("clear cart", "clear my cart", "empty my cart"):
@@ -181,4 +197,5 @@ async def run_turn(uid, token, message, locale='en-IN'):
         memory.extend([dict(role="user", content=message), dict(role="assistant", content=summary)])
         with SessionLocal.begin() as db:
             db.merge(Chat(user_id=uid, state=state, messages=memory[-20:]))
-        yield dict(type="message", text=reply, usage=usage, model=LLM_MODEL if LLM_API_KEY else "offline")
+        yield dict(type="message", text=reply, usage=usage, model=LLM_MODEL if LLM_API_KEY else (
+            semantic.MODEL if ranked else "offline"), ranked_candidates=ranked)

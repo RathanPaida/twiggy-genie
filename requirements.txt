@@ -13,3 +13,6 @@ pytest==9.2.0
 alembic==1.20.1
 redis==8.2.1
 tzdata==2026.6
+onnxruntime==1.32.0
+tokenizers==0.22.2
+numpy==2.5.5
