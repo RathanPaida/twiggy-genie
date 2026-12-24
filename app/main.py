@@ -49,6 +49,11 @@ def javascript():
     return FileResponse(Path(__file__).parent / "static/shop.js", media_type="text/javascript")
 
 
+@app.get("/voice-worker.js", include_in_schema=False)
+def voice_worker():
+    return FileResponse(Path(__file__).parent / "static/voice-worker.js", media_type="text/javascript")
+
+
 @app.get("/healthz")
 def health():
     return {"ok": True}

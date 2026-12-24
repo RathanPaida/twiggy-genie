@@ -87,8 +87,13 @@ label input,label select{width:100%;font-weight:400}
 #suggest{display:flex;gap:8px;overflow:auto}
 #suggest button,summary{font-size:13px;white-space:nowrap;cursor:pointer}
 pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px}
-#say{display:flex;gap:6px}
-#text{flex:1}
+#say{display:flex;gap:6px;flex-wrap:wrap}
+#text{flex:1;min-width:0}
+#localChoice{display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:500}
+#useLocal{width:auto;accent-color:var(--ink)}
+#voiceHelp{font-size:14px;line-height:1.4}
+#voiceHelp:has(#voiceStatus:empty){display:none}
+#localMic{padding:6px 10px;margin-left:4px}
 aside{padding:24px}
 aside .row{margin-top:16px}
 #items{padding:18px 0;border-bottom:1px dashed #abb9ad}
@@ -142,7 +147,7 @@ dialog label{min-width:110px}
 #locale{max-width:90px}
 #groupCode{font-size:15px;letter-spacing:1px}
 #errorBar:not(:empty){padding:8px;background:#fff1df;color:#8f3417;border-radius:8px}
-@media(max-width:740px){#say{flex-wrap:wrap}#text{min-width:120px}#room{height:76dvh}#actions button{font-size:13px}header{height:auto;min-height:72px}.brand{white-space:nowrap}#locale{max-width:78px}#cart #preferences{display:block;margin-top:12px}}
+@media(max-width:740px){#text{min-width:120px}#room{height:76dvh}#actions button{font-size:13px}header{height:auto;min-height:72px}.brand{white-space:nowrap}#locale{max-width:78px}#cart #preferences{display:block;margin-top:12px}}
 </style>
 <dialog id="panel" aria-labelledby="panelTitle">
   <div class="row"><h2 id="panelTitle"></h2><button id="closePanel">Close</button></div>
@@ -182,7 +187,9 @@ dialog label{min-width:110px}
     <div id="errorBar" role="alert"></div>
     <div id="feed" role="log"><h1>What’s cooking?</h1><p>Try a dish, a cuisine, or a budget. I’ll show you the total before you decide.</p></div>
     <div id="suggest"><button>Masala dosa</button><button>Spicy under ₹300</button><button>My usual</button></div>
-    <form id="say"><input id="text" aria-label="Message Genie" placeholder="Ask Genie…" required maxlength="2000" autocomplete="off"><select id="locale" aria-label="Voice language"><option value="en-IN">English</option><option value="hi-IN">हिन्दी</option></select><button class="primary" id="send">Send ↑</button></form>
+    <label id="localChoice" hidden><input type="checkbox" id="useLocal"> Use on-device voice</label>
+    <div id="voiceHelp"><span id="voiceStatus" role="status"></span><button id="localMic" hidden>Load on-device voice (~45 MB)</button></div>
+    <form id="say"><input id="text" aria-label="Message Genie" placeholder="Ask Genie…" required maxlength="2000" autocomplete="off"><select id="locale" aria-label="Voice language"><option value="en-IN">English</option><option value="hi-IN">हिन्दी</option></select><button type="button" id="mic">Speak</button><button class="primary" id="send">Send ↑</button></form>
   </section>
   <aside id="cart">
     <div id="tracker" hidden></div>

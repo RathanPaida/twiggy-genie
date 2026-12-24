@@ -57,7 +57,7 @@ async function start(profile){
   $('shop').hidden=false
   profileData=profile
   $('account').textContent=profile.city+' · '
-  add($('account'),'button','Sign out','link').onclick=async()=>{await api('logout',{});location.reload()}
+  add($('account'),'button','Sign out','link').onclick=async()=>{stopVoice();await api('logout',{});location.reload()}
   $('preferences').textContent=[profile.diet,...profile.allergens.map(a=>'No '+a),profile.budget?'₹'+profile.budget+' budget':''].filter(Boolean).join(' · ')
   const [basket,history]=await Promise.all([api('cart'),api('chat')])
   cart(basket)
@@ -316,6 +316,7 @@ function handle(event){
 }
 function send(text){
   if($('send').disabled)return
+  speak=false
   $('text').value=text
   $('say').requestSubmit()
 }
@@ -324,6 +325,7 @@ $('say').onsubmit=async e=>{
   e.preventDefault()
   const message=$('text').value.trim()
   if(!message||$('send').disabled)return
+  voiceStatus('')
   $('text').value=''
   $('send').disabled=true
   line(message,'me')
@@ -339,24 +341,172 @@ $('say').onsubmit=async e=>{
   finally{partial=null;speak=false;$('send').disabled=false;$('text').focus()}
 }
 let speak=false
+const mic=$('mic'), statusText=$('voiceStatus'), localMic=$('localMic')
 const Speech=window.SpeechRecognition||window.webkitSpeechRecognition
-if(Speech&&window.isSecureContext){
-  const mic=add($('say'),'button','Speak')
-  mic.type='button'
-  const ear=new Speech()
-  ear.lang='en-IN'
-  mic.onclick=()=>{
-    if($('send').disabled)return
-    mic.disabled=true
-    ear.lang=$('locale').value
-    ear.start()
-  }
-  ear.onend=()=>mic.disabled=false
-  ear.onerror=()=>line('I couldn’t hear that. You can type your request instead.')
-  ear.onresult=e=>{
-    speak=true
-    send(e.results[0][0].transcript)
-  }
+const localSupported=window.isSecureContext&&navigator.mediaDevices?.getUserMedia&&window.MediaRecorder&&window.OfflineAudioContext&&window.Worker
+const denied='Microphone blocked. Allow microphone access in site settings and device settings, then retry.'
+const unavailable='No usable microphone. Connect one, close other recording apps and retry.'
+const missed='No speech detected. Try again closer to the microphone.'
+const problems={
+  'not-allowed':denied,NotAllowedError:denied,SecurityError:denied,
+  'audio-capture':unavailable,NotFoundError:unavailable,NotReadableError:unavailable,
+  'no-speech':missed,network:'Browser speech service is offline.',
+  'service-not-allowed':'Browser speech service is disabled.',
+  'language-not-supported':'This browser cannot recognize the selected language.'
 }
+let active,worker,loaded=false
+const useLocal=$('useLocal')
+$('localChoice').hidden=!localSupported||!Speech
+useLocal.checked=!Speech
+useLocal.onchange=()=>{
+  if(useLocal.checked)voiceStatus(loaded?'Ready to record.':'The first download requires a connection.',true)
+  else voiceStatus('')
+}
+function voiceStatus(message,offer=false){
+  statusText.textContent=message
+  localMic.hidden=!offer||!localSupported
+  if(offer&&!localSupported)statusText.textContent+=' Try keyboard dictation or type your message.'
+}
+function begin(label){
+  window.speechSynthesis?.cancel()
+  const session={draft:$('text').value,cleanup:()=>{}}
+  active=session
+  mic.textContent='Cancel'
+  useLocal.disabled=$('locale').disabled=$('send').disabled=true
+  voiceStatus(label)
+  session.finish=(message,offer=false)=>{
+    if(active!==session)return
+    active=null
+    clearTimeout(session.timer)
+    mic.textContent='Speak'
+    useLocal.disabled=$('locale').disabled=$('send').disabled=false
+    voiceStatus(message,offer)
+    session.cleanup()
+  }
+  session.timeout=ms=>{
+    clearTimeout(session.timer)
+    session.timer=setTimeout(()=>session.finish('Voice input timed out. Try again.',true),ms)
+  }
+  session.fail=code=>session.finish(problems[code]||'Speech recognition failed.',true)
+  session.review=text=>{
+    if(active!==session)return
+    text=text?.trim()
+    if(!text)return session.fail('no-speech')
+    if($('text').value!==session.draft)return session.finish('Kept your typed message. Try speaking again.')
+    const draft=[session.draft.trim(),text].filter(Boolean).join(' ')
+    if(draft.length>$('text').maxLength)return session.finish('Message too long. Try a shorter phrase.')
+    $('text').value=draft
+    speak=true
+    session.finish('Review the words, then press Send.')
+    $('text').focus()
+  }
+  return session
+}
+function resetWorker(){
+  worker?.terminate()
+  worker=null
+  loaded=false
+  localMic.textContent='Load on-device voice (~45 MB)'
+}
+localMic.onclick=async()=>{
+  if(active||$('send').disabled)return
+  useLocal.checked=true
+  if(!loaded){
+    const s=begin('Downloading the voice model. Keep this tab open…')
+    s.timeout(180000)
+    s.cleanup=()=>{if(!loaded)resetWorker()}
+    const failed=()=>s.finish('Voice model could not load. Check your connection and retry.',true)
+    try{
+      worker=new Worker('/voice-worker.js',{type:'module'})
+      worker.onerror=failed
+      worker.onmessage=({data})=>{
+        if(!data.ready)return failed()
+        loaded=true
+        localMic.textContent='Record on device'
+        s.finish('Ready. Tap Record on device to start.',true)
+      }
+      worker.postMessage({load:true})
+    }catch{failed()}
+    return
+  }
+  const s=begin('Waiting for microphone permission…')
+  s.timeout(30000)
+  let stream,recorder,stopTimer,processing=false
+  function release(){stream?.getTracks().forEach(t=>t.stop())}
+  s.cleanup=()=>{
+    clearTimeout(stopTimer)
+    release()
+    if(processing)resetWorker()
+  }
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({audio:true})
+    if(active!==s)return release()
+    if(document.hidden)return s.finish('Recording stopped.',true)
+    recorder=new MediaRecorder(stream)
+    const chunks=[]
+    recorder.ondataavailable=e=>chunks.push(e.data)
+    recorder.onerror=()=>s.fail('audio-capture')
+    recorder.onstop=async()=>{
+      release()
+      if(active!==s)return
+      s.stop=null
+      mic.textContent='Cancel'
+      voiceStatus('Transcribing on this device…')
+      s.timeout(90000)
+      try{
+        const bytes=await new Blob(chunks).arrayBuffer()
+        const decoded=await new OfflineAudioContext(1,1,16000).decodeAudioData(bytes)
+        if(active!==s)return
+        const samples=decoded.getChannelData(0).slice(0,16000*12)
+        if(samples.length<4000||!samples.some(x=>Math.abs(x)>.005))return s.fail('no-speech')
+        processing=true
+        worker.onerror=()=>s.fail()
+        worker.onmessage=({data})=>{
+          if(data.error)return s.fail()
+          processing=false
+          s.review(data.text)
+        }
+        worker.postMessage({samples,language:$('locale').value==='hi-IN'?'hindi':'english'},[samples.buffer])
+      }catch{s.fail('no-speech')}
+    }
+    recorder.start()
+    mic.textContent='Stop'
+    voiceStatus('Recording on device for up to 12 seconds. Press Stop when done.')
+    s.stop=()=>{if(recorder.state==='recording')recorder.stop()}
+    stopTimer=setTimeout(s.stop,12000)
+  }catch(err){s.fail(err.name)}
+}
+mic.onclick=()=>{
+  if(active)return active.stop?active.stop():active.finish('Voice input cancelled.',true)
+  if($('send').disabled)return
+  if(!window.isSecureContext)return voiceStatus('Open the HTTPS website or localhost to use the microphone.')
+  if(useLocal.checked&&localSupported){
+    if(loaded)return localMic.onclick()
+    return voiceStatus('Download the model once to record on this device.',true)
+  }
+  if(!Speech)return voiceStatus('Browser speech recognition is unavailable.',true)
+  const s=begin('Allow microphone access if prompted. Your browser may process speech online.')
+  s.timeout(25000)
+  try{
+    const ear=new Speech()
+    ear.lang=$('locale').value
+    ear.onstart=()=>{if(active===s)voiceStatus('Listening… Say your request.') }
+    ear.onresult=e=>s.review(e.results[e.resultIndex||0]?.[0]?.transcript)
+    ear.onerror=e=>s.fail(e.error)
+    ear.onend=ear.onnomatch=()=>s.fail('no-speech')
+    s.cleanup=()=>{try{ear.abort()}catch{}}
+    ear.start()
+  }catch(err){s.fail(err.name)}
+}
+function stopVoice(){
+  active?.finish('Voice input cancelled.',true)
+  resetWorker()
+}
+window.addEventListener('pagehide',stopVoice)
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden&&active?.stop)active.finish('Recording stopped.',true)
+})
+$('text').addEventListener('input',()=>{if(!active){speak=false;voiceStatus('')}})
+if(!Speech)voiceStatus('Browser speech recognition is unavailable.',true)
 new ResizeObserver(()=>{$('feed').scrollTop=$('feed').scrollHeight}).observe($('feed'))
 start()
