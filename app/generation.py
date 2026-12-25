@@ -7,6 +7,8 @@ import re
 from threading import Lock
 from urllib.request import urlopen
 
+from . import semantic
+
 MODEL = "flan-t5-small"
 BASE = "https://huggingface.co/Xenova/flan-t5-small/resolve/311454e83bc784267fd7eef5940ee854144abbec/"
 CACHE = Path(__file__).resolve().parents[1] / ".local" / "flan"
@@ -102,17 +104,28 @@ def unique_names(dishes):
             continue
         key = name.partition(" (")[0].casefold()
         choices.setdefault(key, name)
-        if len(choices) == 8:
+        if len(choices) == 64:
             break
     return list(choices.values())
 
 
-def suggest(message, names, slot):
+def suggest(message, names, slot, previous=()):
     choices = unique_names(names)
+    # Skip both prior dish families when there are at least two other choices.
+    seen = {name.partition(" (")[0].casefold() for name in previous}
+    fresh = [name for name in choices if name.partition(" (")[0].casefold() not in seen]
+    if len(fresh) >= 2 and not re.search(r"\b(?:same|again|repeat|make it)\b", message, re.I):
+        choices = fresh
     if generator is None or len(choices) < 2 or not busy.acquire(blocking=False):
         return None
     try:
-        return generator.generate(message, choices, slot)
+        ranked = 0
+        if semantic.ranker is not None and len(choices) > 5:
+            ranked = len(choices)
+            choices = semantic.ranker.shortlist(message, choices)
+        result = generator.generate(message, choices[:8], slot)
+        result["shortlist_candidates"] = ranked
+        return result
     except Exception:
         logging.exception("Menu question generation failed")
         return None

@@ -43,3 +43,11 @@ The page restores up to 20 user and assistant messages through authenticated `GE
 - Tool events stream as calls finish. Offline language support is phrase-based. Native browser speech may use an external recognition service. An optional dedicated worker runs quantized Whisper Tiny using WebAssembly. Model assets come from Hugging Face and the runtime from jsDelivr. In this mode the app decodes captured audio to 16 kHz in the browser and releases the stream before inference. The chat API receives only the reviewed message after Send. There is no server audio storage. Voice sessions cancel stale callbacks and time out.
 - In the deployed rules planner, MiniLM ranks eligible menu names after search and before adding an item. The server enforces diet, prices and confirmation. An unavailable model falls back to rules. The reported model field distinguishes ranked turns from rule-only turns.
 - PostgreSQL, deployed hosting, physical microphone input and live provider behavior remain unverified.
+
+## Menu question generation
+
+The self-hosted path runs quantized FLAN-T5 Small on CPU. The encoder reads a short request, meal slot and eligible names. The decoder selects tokens within a grammar of questions built from up to eight distinct menu items and four openings. It skips forced tokens. The resulting question cannot specify a price, claim success or call a tool. This is constrained language generation, with no fine-tuning. Model files are pinned and checked before use.
+
+MiniLM caches only menu embeddings, excludes unavailable requested flavors and sizes, and shortlists five candidates for broader suggestion requests. When enough alternatives exist, a new request skips the last pair of dish families. The next turn may select a name or ordinal. The agent checks the stored ID against fresh search results before updating the cart. A new question clears pending order confirmation. Inference uses a single generation slot with a rules fallback.
+
+The judge endpoint creates ordinary users with no existing orders and no refresh cookie. Render self-calls use authenticated loopback MCP. External clients continue to use the public HTTPS endpoint. See [deployment controls](DEPLOYMENT.md#4-verify-grading-and-model-access) for switches and quotas.

@@ -3,7 +3,12 @@ import re
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-FOODS = ("butter chicken", "dal makhani", "chilli paneer", "kadai paneer", "palak paneer",
+FOODS = ("fish fry", "grilled chicken bowl", "hyderabadi chicken biryani", "jeera rice",
+         "kung pao chicken", "lemon rice", "medu vada", "millet khichdi", "mutton biryani",
+         "mysore masala dosa", "paneer butter masala", "paneer tikka salad", "pani puri",
+         "peanut chikki", "quinoa salad", "rava upma", "rogan josh", "schezwan fried rice",
+         "sprouts chaat", "veg dum biryani", "veg hakka noodles", "veg manchurian", "veg thali",
+         "butter chicken", "dal makhani", "chilli paneer", "kadai paneer", "palak paneer",
          "chocolate brownie", "fruit custard", "aloo paratha", "bhel puri", "chole bhature",
          "dabeli", "egg biryani", "idli sambar", "chicken kathi roll", "crab masala",
          "chettinad chicken", "rasmalai", "rasgulla", "jalebi", "pav bhaji", "vada pav",

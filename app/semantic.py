@@ -74,6 +74,18 @@ class Ranker:
         # Cache catalog embeddings only. Never cache a customer's request.
         return self.encode(list(names))
 
+    def similarities(self, message, names):
+        query = self.encode([message])[0]
+        scores = []
+        for start in range(0, len(names), 8):
+            scores.extend(self.menu_vectors(tuple(names[start:start + 8])) @ query)
+        return scores
+
+    def shortlist(self, message, names):
+        bases = [n.partition(" (")[0] for n in names]
+        scores = self.similarities(message, bases)
+        return [names[i] for i in sorted(range(len(names)), key=scores.__getitem__, reverse=True)[:5]]
+
     def choose(self, message, venues):
         # Deduplicate equivalent options, retaining the first (fastest) offer.
         choices = {}
@@ -83,10 +95,7 @@ class Ranker:
         names = [n for n in choices if matches_preferences(message, n)][:64]
         if not names:
             return None, 0
-        query = self.encode([message])[0]
-        scores = []
-        for start in range(0, len(names), 8):
-            scores.extend(self.menu_vectors(tuple(names[start:start + 8])) @ query)
+        scores = self.similarities(message, names)
         best = max(range(len(scores)), key=scores.__getitem__)
         return choices[names[best]], len(names)
 

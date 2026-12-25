@@ -8,7 +8,7 @@ import httpx
 
 from . import commerce, demo, generation, semantic
 from .auth import Profile
-from .client import connect
+from .client import connect_agent
 from .config import LLM_API_KEY, LLM_BASE_URL, LLM_MODEL
 from .db import Chat, SessionLocal, User
 from .gate import gate_place_order, is_cancel, is_yes, mentioned_allergens
@@ -72,10 +72,10 @@ def menu_question(db, user, message, timing, quantity=1):
     """Return eligible choices without writing to the cart or giving the model tools."""
     text = demo.translate(message.casefold())
     requested = re.search(r"\b(?:recommend|suggest|what do you have|what should i|show me|ideas|do you have)\b", text)
-    if "usual" in text or any(word in text for word in ("status", "track", "cancel")):
+    if re.search(r"\b(?:usual|status|track|cancel)\b", text):
         return None
     action = demo.plan(message, [], [], None, slot=timing["meal_slot"])
-    if text.startswith("order from "):
+    if re.search(r"\border\b.*\bfrom\b", text):
         return None
     if not requested and not (isinstance(action, str) and action.startswith("Would you like ")):
         return None
@@ -138,7 +138,7 @@ async def run_turn(uid, token, message, locale='en-IN'):
         ranked = 0
         generated = None
         if options:
-            generated = await asyncio.to_thread(generation.suggest, message, options, timing["meal_slot"])
+            generated = await asyncio.to_thread(generation.suggest, message, options, timing["meal_slot"], previous)
         state["turn"] = turn
         confirm, cancel = is_yes(message), is_cancel(message)
         if not confirm:
@@ -146,7 +146,7 @@ async def run_turn(uid, token, message, locale='en-IN'):
         reply = "I couldn't finish that request. Please try again."
         if options:
             state["suggested_quantity"] = quantity
-        async with connect(token) as client:
+        async with connect_agent(token) as client:
             if LLM_API_KEY and not (confirm or cancel):
                 tools = [{"type": "function", "function": dict(name=t.name, description=t.description,
                           parameters=t.input_schema)} for t in (await client.list_tools()).tools]

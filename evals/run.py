@@ -226,7 +226,7 @@ def main():
         prefix = "hybrid-"
     if os.getenv("HOSTED_JUDGE_TEST") == "1":
         prefix = "judge-" + prefix
-        report = f"Judge endpoint on {urlsplit(PUBLIC_URL).hostname}.\\n\\n" + report
+        report = f"Judge endpoint on {urlsplit(PUBLIC_URL).hostname}.\n\n" + report
     if hosted:
         prefix = "hosted-" + prefix
         report = f"Hosted simulation on {urlsplit(PUBLIC_URL).hostname} using fresh signup sessions.\n\n" + report

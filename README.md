@@ -8,6 +8,20 @@ A food-ordering simulator with a FastAPI backend, 14 MCP tools and a single-page
 
 ![Genie preview of a masala dosa with the tool trace and cart](docs/preview.png)
 
+## Generative suggestions and judge testing
+
+Try **Suggest lunch** in Bengaluru. FLAN-T5 generates a question using two available dishes. Reply **the second one** for an itemized preview. No order is placed until you confirm. English suggestions use constrained generation. Hindi and Hinglish ordering use the existing planner. MiniLM ranks eligible dishes, and the server checks diet, availability, budget and consent.
+
+The [local hybrid run](evals/hybrid-organizer-results.md) passed 35/40 organizer scenarios. The [first public judge run](evals/judge-first-run.md) passed 34/40. Case 27 returned a chat error, then passed three individual retries. The other five requests have no matching catalog entry. The later release routes internal MCP requests through the same server's loopback interface to remove a public network round trip. The cause of the one error was not confirmed.
+
+A vocabulary check found 5 of the 46 base dish names in the earlier exact phrase list. All 46 now parse as complete names. Partial names could already match some dishes. This is a coverage measure, separate from ordering accuracy.
+
+```powershell
+$env:TWIGGY_CATALOG = (Get-Item *twiggy_genie*.zip).FullName
+.venv\Scripts\python -m evals.catalog_coverage
+.venv\Scripts\python -m evals.offline --semantic --generate --catalog $env:TWIGGY_CATALOG
+```
+
 ## What you can try
 
 - Explore menus by price, spice and ETA. Edit your preferences or choose a neighborhood to change the delivery estimate.
@@ -62,7 +76,7 @@ The organizer ZIP is local and ignored by Git. The [organizer results](evals/org
 
 ## Connect an MCP client
 
-With the app running, create a fresh evaluation account in PowerShell. The evaluation token lasts one day. The production gate requires both EVAL_ENABLED=1 and a nonempty EVAL_ADMIN_KEY. Send the configured key only to the intended service in the X-Eval-Admin-Key header when requesting a token.
+With the app running, create a fresh evaluation account in PowerShell. The evaluation token lasts one day. The [hosted judge endpoint](https://twiggy-genie-ymhs.onrender.com/docs#/default/eval_token_api_eval_token_post) accepts the same profile without a password. The public simulator issues a new identity for each request. Keep tokens private. See [deployment controls](DEPLOYMENT.md#4-verify-grading-and-model-access) for limits and private mode.
 
 ```powershell
 $token = (Invoke-RestMethod http://localhost:8000/api/eval/token -Method Post -ContentType application/json -Body '{"city":"Hyderabad","diet":"veg","allergens":["peanut"],"budget":500}').token
@@ -106,7 +120,7 @@ The pytest, offline and browser commands start their own local services with tem
 
 To test an already running practice service, use `python -m evals.run` with `PUBLIC_URL` set to its address. This creates accounts and simulated orders there. Use matching catalog files and check the model settings first. `EVAL_PAUSE` sets a delay in seconds between requests.
 
-With SEMANTIC_TEST=1 the local run passed 150 tests, including 60 practice conversations. The local practice suite covers six cities, English, Hindi and Hinglish. The checker compares the streamed tool receipts with the input catalog and independently calculates fees and GST. See [the results by case](evals/results.md).
+With SEMANTIC_TEST=1 and GENERATION_TEST=1 the local run passed 164 tests, including 60 practice conversations. The local practice suite covers six cities, English, Hindi and Hinglish. The checker compares the streamed tool receipts with the input catalog and independently calculates fees and GST. See [the results by case](evals/results.md).
 
 **Practice intents passed — 60/60**
 
@@ -126,7 +140,7 @@ The browser suite at 1280 and 375 pixels exercises Hindi recognition with a test
 
 See [architecture and limits](ARCHITECTURE.md) for the security boundaries, chat decisions and transaction flow.
 
-## Hosted organizer run
+## Earlier hosted signup run
 
 Hosted simulation on twiggy-genie-ymhs.onrender.com using fresh signup sessions.
 

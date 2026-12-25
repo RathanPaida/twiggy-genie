@@ -95,3 +95,25 @@ def test_real_generation():
     assert response["decoder_steps"] > 0 and response["text"].endswith("?")
     assert len(set(response["options"])) == 2
     assert set(response["options"]) <= set(names)
+
+
+def test_variety_and_repeat(monkeypatch):
+    class Stub:
+        def generate(self, message, names, slot):
+            return {"options": names[:2]}
+    monkeypatch.setattr(generation, "generator", Stub())
+    names = ["Idli", "Dosa (Regular)", "Dosa (Large)", "Dal", "Vada"]
+    prior = ["Idli", "Dosa"]
+    assert generation.suggest("something else", names, "lunch", prior)["options"] == ["Dal", "Vada"]
+    assert generation.suggest("same again", names, "lunch", prior)["options"] == names[:2]
+    assert generation.suggest("more", names[:2], "lunch", prior)["options"] == names[:2]
+
+
+def test_internal_mcp_still_authenticates(monkeypatch):
+    from urllib.parse import urlsplit
+    monkeypatch.setenv("RENDER_EXTERNAL_URL", "https://example.org")
+    monkeypatch.setenv("PORT", str(urlsplit(config.PUBLIC_URL).port))
+    with httpx.Client(base_url=config.PUBLIC_URL, timeout=30) as client:
+        token = client.post("/api/eval/token", json={"diet": "veg"}).json()["token"]
+        client.headers["Authorization"] = "Bearer " + token
+        assert chat(client, "masala dosa")[-2]["name"] == "preview_order"
