@@ -39,7 +39,8 @@ def main():
     with httpx.Client(base_url=PUBLIC_URL, timeout=90) as client:
         token = issue(client)
         asyncio.run(tools(token))
-        previous = set()\n        for phrase in ("I'm hungry", "suggest lunch", "make it two"):
+        previous = set()
+        for phrase in ("I'm hungry", "suggest lunch", "make it two"):
             events = chat(client, phrase)
             reply = events[-1]
             assert reply["model"] == "flan-t5-small"

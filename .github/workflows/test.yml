@@ -17,6 +17,7 @@ jobs:
           cache: pip
       - run: python -m pip install -r requirements-dev.txt
       - run: python -m playwright install --with-deps chromium
+      - run: python -m compileall -q app evals tests
       - run: python -m app.seed --verify
       - run: python -m alembic upgrade head
       - run: python -m pytest -q

@@ -12,6 +12,8 @@ A food-ordering simulator with a FastAPI backend, 14 MCP tools and a single-page
 
 Try **Suggest lunch** in Bengaluru. FLAN-T5 generates a question using two available dishes. Reply **the second one** for an itemized preview. No order is placed until you confirm. English suggestions use constrained generation. Hindi and Hinglish ordering use the existing planner. MiniLM ranks eligible dishes, and the server checks diet, availability, budget and consent.
 
+The [latest public judge run](evals/judge-hybrid-organizer-results.md) passed **35/40**. FLAN-T5 generated questions on all six clarification cases. MiniLM ranked order candidates in 17 cases. These counts describe model use, not a separate model accuracy score. Case 27 passed on the complete rerun. The five remaining cases have no matching menu entry.
+
 The [local hybrid run](evals/hybrid-organizer-results.md) passed 35/40 organizer scenarios. The [first public judge run](evals/judge-first-run.md) passed 34/40. Case 27 returned a chat error, then passed three individual retries. The other five requests have no matching catalog entry. The later release routes internal MCP requests through the same server's loopback interface to remove a public network round trip. The cause of the one error was not confirmed.
 
 A vocabulary check found 5 of the 46 base dish names in the earlier exact phrase list. All 46 now parse as complete names. Partial names could already match some dishes. This is a coverage measure, separate from ordering accuracy.

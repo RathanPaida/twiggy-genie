@@ -12,7 +12,7 @@
 
 ## Interpreting the evaluation
 
-[Practice scenarios](evals/results.md) · [Local MiniLM](evals/semantic-organizer-results.md) · [Hosted scenarios](evals/hosted-semantic-organizer-results.md)
+[Public judge results](evals/judge-hybrid-organizer-results.md) · [Practice scenarios](evals/results.md) · [Local MiniLM](evals/semantic-organizer-results.md) · [Hosted scenarios](evals/hosted-semantic-organizer-results.md)
 
 The checker compares receipts with the supplied menu and expected outcomes. Five original order targets are unavailable. They stay in the denominator.
 
@@ -44,6 +44,6 @@ $env:SEMANTIC_SEARCH = '1'
 
 ## Before handing over
 
-- Check the official deadline, repository creation rule and submission fields in the participant portal. Confirm whether a generative model benchmark is mandatory.
+- Check the official deadline, repository creation rule and submission fields in the participant portal. Confirm whether the organizers require a particular model or judging client.
 - The public judge endpoint accepts profiles and issues isolated simulator tokens. Check it with the commands above before presenting. Disable public issuance after grading using the [deployment controls](DEPLOYMENT.md#4-verify-grading-and-model-access).
 - Verify the microphone on the presentation device and allow time for the server to wake up. Submit the live URL, repository and requested evidence through the official portal.
