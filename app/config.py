@@ -17,3 +17,10 @@ REDIS_URL = getenv("REDIS_URL", "")
 PRODUCTION = getenv("APP_ENV", "local") == "production"
 EVAL_ENABLED = getenv("EVAL_ENABLED", "0" if PRODUCTION else "1") == "1"
 EVAL_ADMIN_KEY = getenv("EVAL_ADMIN_KEY", "")
+
+# A separate, rate-limited profile-only simulator for the contest's public grader.
+# Private installations keep the keyed evaluation route unless explicitly opted in.
+JUDGE_MODE = getenv("JUDGE_MODE", "public" if (
+    getenv("RENDER_EXTERNAL_URL", "").rstrip("/") == "https://twiggy-genie-ymhs.onrender.com"
+    and getenv("REQUIRE_ORGANIZER") == "1" and PRODUCTION
+) else "standard")

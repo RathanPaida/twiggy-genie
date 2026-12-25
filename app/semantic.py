@@ -1,5 +1,6 @@
 """Local sentence embeddings for menu ranking. No chat text leaves this server."""
 import hashlib
+from functools import lru_cache
 import logging
 import re
 import os
@@ -32,6 +33,18 @@ def download():
         temp.replace(target)
 
 
+def matches_preferences(message, name):
+    """Filter explicit flavors and portion sizes even if neural ranking is offline."""
+    terms = re.findall(r"\b(?:large|regular|special|combo)\b", message)
+    if re.search(r"\bdesserts?\b", message):
+        terms += re.findall(r"\b(?:mango|chocolate|vanilla|strawberry|pistachio|coconut|coffee|banana|rose|almond|caramel|lemon)\b", message)
+    for term in terms:
+        excluded = re.search(r"\b(?:without|no|avoid|not)\s+" + term + r"\b", message)
+        if (term in name.casefold()) == bool(excluded):
+            return False
+    return True
+
+
 class Ranker:
     def __init__(self):
         import onnxruntime as ort
@@ -56,24 +69,24 @@ class Ranker:
         summed = (hidden * inputs["attention_mask"][:, :, None]).sum(axis=1)
         return summed / np.maximum(np.linalg.norm(summed, axis=1, keepdims=True), 1e-9)
 
+    @lru_cache(maxsize=96)
+    def menu_vectors(self, names):
+        # Cache catalog embeddings only. Never cache a customer's request.
+        return self.encode(list(names))
+
     def choose(self, message, venues):
         # Deduplicate equivalent options, retaining the first (fastest) offer.
         choices = {}
         for venue in venues:
             for dish in venue["matching_dishes"]:
                 choices.setdefault(dish["name"], dish)
-        names = list(choices)[:64]
-        # Ingredient words in a dessert request are requirements, not merely
-        # similarity clues. Never substitute an unrelated sweet on a low score.
-        if re.search(r"\bdesserts?\b", message):
-            flavors = set(re.findall(r"\b(?:mango|chocolate|vanilla|strawberry|pistachio|coconut|coffee|banana|rose|almond|caramel|lemon)\b", message))
-            names = [n for n in names if all(f in n.casefold() for f in flavors)]
-            if not names:
-                return None, 0
+        names = [n for n in choices if matches_preferences(message, n)][:64]
+        if not names:
+            return None, 0
         query = self.encode([message])[0]
         scores = []
         for start in range(0, len(names), 8):
-            scores.extend(self.encode(names[start:start + 8]) @ query)
+            scores.extend(self.menu_vectors(tuple(names[start:start + 8])) @ query)
         best = max(range(len(scores)), key=scores.__getitem__)
         return choices[names[best]], len(names)
 

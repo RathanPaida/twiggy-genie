@@ -193,8 +193,19 @@ def logout(request: Request, response: Response, db=database):
 
 
 @router.post("/eval/token")
-def eval_token(body: Profile, request: Request, db=database):
-    if not config.EVAL_ENABLED or (config.PRODUCTION and not config.EVAL_ADMIN_KEY):
+def eval_token(body: Profile, request: Request, response: Response, db=database):
+    """Create a fresh simulator identity. A token never grants another user's profile."""
+    response.headers["Cache-Control"] = "no-store"
+    public = config.JUDGE_MODE == "public" and not config.EVAL_ADMIN_KEY
+    if config.JUDGE_MODE not in ("standard", "public"):
+        raise HTTPException(403, "Evaluation disabled")
+    if public:
+        if config.LLM_API_KEY:
+            raise HTTPException(403, "Public evaluation unavailable with external inference")
+        limit("judge:" + request.client.host, 60)
+        limit("judge:global-minute", 120)
+        limit("judge:global-hour", 500, seconds=3600)
+    elif not config.EVAL_ENABLED or (config.PRODUCTION and not config.EVAL_ADMIN_KEY):
         raise HTTPException(403, "Evaluation disabled")
     if config.EVAL_ADMIN_KEY and not secrets.compare_digest(
             request.headers.get("X-Eval-Admin-Key", ""), config.EVAL_ADMIN_KEY):

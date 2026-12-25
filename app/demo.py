@@ -3,7 +3,11 @@ import re
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-FOODS = ("plain dosa", "chai", "gulab jamun", "rice", "sabzi", "butter naan", "paneer biryani", "prawn curry", "dessert", "chocolate cake", "egg fried rice", "peanut chaat", "sesame toast", "mango lassi",
+FOODS = ("butter chicken", "dal makhani", "chilli paneer", "kadai paneer", "palak paneer",
+         "chocolate brownie", "fruit custard", "aloo paratha", "bhel puri", "chole bhature",
+         "dabeli", "egg biryani", "idli sambar", "chicken kathi roll", "crab masala",
+         "chettinad chicken", "rasmalai", "rasgulla", "jalebi", "pav bhaji", "vada pav",
+         "plain dosa", "chai", "gulab jamun", "rice", "sabzi", "butter naan", "paneer biryani", "prawn curry", "dessert", "chocolate cake", "egg fried rice", "peanut chaat", "sesame toast", "mango lassi",
          "paneer tikka", "masala dosa", "dosa", "idli", "veg biryani", "chicken biryani", "biryani", "fried rice",
          "paneer", "chaat", "dal rice", "naan", "chole", "poha", "rajma", "prawn", "lassi", "momos",
          "noodles", "thali", "fish", "kaju", "cake", "soup", "toast", "chicken tikka", "chef special",
@@ -11,7 +15,7 @@ FOODS = ("plain dosa", "chai", "gulab jamun", "rice", "sabzi", "butter naan", "p
          "salad", "smoothie", "milkshake", "samosa", "muffin", "chicken wings", "crab",
          "khichdi", "upma", "rice bowl", "sandesh", "mackerel", "phirni", "dum biryani",
          "south indian", "punjabi", "chinese", "pizza", "burger")
-NUMBERS = {"one": 1, "two": 2, "three": 3, "do": 2, "ek": 1}
+NUMBERS = {"one": 1, "two": 2, "three": 3, "do": 2, "ek": 1, "four": 4, "five": 5, "six": 6}
 
 
 MEALS = {
@@ -21,7 +25,13 @@ MEALS = {
     "dinner": ("soup or curry", "सूप या करी"),
     "late_night": ("light soup or idli", "हल्का सूप या इडली"),
 }
-ALIASES = {"दो": "two", "एक": "one", "तीन": "three", "डोसा": "dosa", "मसाला": "masala",
+ALIASES = {"dosai": "dosa", "dosae": "dosa", "biriyani": "biryani", "briyani": "biryani",
+           "panner": "paneer",
+           "idly": "idli", "idlys": "idlis", "sambhar": "sambar", "panir": "paneer",
+           "दोसा": "dosa", "चिकन": "chicken", "समोसा": "samosa", "पराठा": "paratha",
+           "मिठाई": "dessert", "meetha": "dessert", "mithai": "dessert", "sweets": "dessert",
+           "सबसे सस्ता": "cheapest", "jaldi": "fastest", "चार": "four", "पाँच": "five",
+           "दो": "two", "एक": "one", "तीन": "three", "डोसा": "dosa", "मसाला": "masala",
            "इडली": "idli", "चावल": "rice", "chawal": "rice", "चाय": "chai", "गुलाब जामुन": "gulab jamun",
            "subzi": "sabzi", "सब्जी": "sabzi", "तीखा": "spicy", "बिरयानी": "biryani", "पनीर": "paneer",
            "दो कर दो": "make it two", "इसे दो करो": "make it two", "मोमोज": "momos", "पोहा": "poha"}
@@ -39,12 +49,13 @@ def clock(at=None):
 def translate(text):
     for phrase in sorted(ALIASES, key=len, reverse=True):
         text = re.sub(r"(?<!\w)" + phrase + r"(?!\w)", ALIASES[phrase], text)
-    return text
+    return re.sub(r"(?:₹\s*)?(\d+)\s*(?:rupees?|rs\.?|रुपये)?\s*(?:ke andar|se kam|से कम|के अंदर)", r"under \1", text)
 
 
 def parse(text):
     food = max((f for f in FOODS if re.search(r"\b" + f + r"(?:s|es)?\b", text)), key=len, default="")
-    match = re.search(r"\b(\d+|one|two|three|do|ek)\b", text)
+    text = re.sub(r"\bdo\s+(?:you|we|i|not)\b", "", text)
+    match = re.search(r"\b(\d+|one|two|three|four|five|six|do|ek)\b", text)
     count = int(NUMBERS.get(match[1], match[1])) if match else 1
     return food, count
 
@@ -68,6 +79,8 @@ def explain(hints, hindi):
 
 def plan(message, history, usual, order_id, hindi=False, slot=None):
     text = translate(message.lower())
+    if not history and re.search(r"\b(?:do not|don't|dont|never)\s+(?:add|order|buy|place|want)\b", text):
+        return "कार्ट नहीं बदला।" if hindi else "I left your cart unchanged."
     food, count = parse(text)
     price = re.search(r"(?:under|below|max|₹)\s*₹?(\d+)", text)
     if price:

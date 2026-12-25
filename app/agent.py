@@ -6,7 +6,7 @@ from .controls import turn_lock
 
 import httpx
 
-from . import commerce, demo, semantic
+from . import commerce, demo, generation, semantic
 from .auth import Profile
 from .client import connect
 from .config import LLM_API_KEY, LLM_BASE_URL, LLM_MODEL
@@ -68,6 +68,36 @@ async def ask_model(messages, tools, usage):
                 return
 
 
+def menu_question(db, user, message, timing, quantity=1):
+    """Return eligible choices without writing to the cart or giving the model tools."""
+    text = demo.translate(message.casefold())
+    requested = re.search(r"\b(?:recommend|suggest|what do you have|what should i|show me|ideas|do you have)\b", text)
+    if "usual" in text or any(word in text for word in ("status", "track", "cancel")):
+        return None
+    action = demo.plan(message, [], [], None, slot=timing["meal_slot"])
+    if text.startswith("order from "):
+        return None
+    if not requested and not (isinstance(action, str) and action.startswith("Would you like ")):
+        return None
+    if isinstance(action, tuple) and action[0] != "search_restaurants":
+        return None
+    args = dict(action[1]) if isinstance(action, tuple) else {}
+    args.pop("prefer_cart", None)
+    args["quantity"] = quantity
+    if user.budget:
+        args["max_total"] = min(user.budget, args.get("max_total", user.budget))
+    if ceiling := re.search(r"(?:under|below|max|₹)\s*₹?(\d{1,6})\b", text):
+        args["max_total"] = min(int(ceiling[1]) - 1, args.get("max_total", int(ceiling[1])))
+    current = commerce.get_cart(db, user)["restaurant_id"]
+    rows = commerce.search(db, user, restaurant_id=current, **args)
+    choices = {}
+    for row in rows:
+        for dish in row["matching_dishes"]:
+            if semantic.matches_preferences(text, dish["name"]):
+                choices.setdefault(dish["name"], dish["dish_id"])
+    return choices
+
+
 async def run_turn(uid, token, message, locale='en-IN'):
     hindi = locale == "hi-IN" or bool(re.search(r"[\u0900-\u097f]", message))
     timing = demo.clock()
@@ -81,6 +111,23 @@ async def run_turn(uid, token, message, locale='en-IN'):
                 commerce.lock_user(db, user)
                 commerce.remember(db, user, tags)
             usual = commerce.usual(db, user)
+            previous = state.pop("suggested", {})
+            quantity = state.pop("suggested_quantity", 1)
+            pick = re.fullmatch(r"(?:the )?(first|second)(?: one)?[.!]?", message.strip().lower())
+            chosen = None
+            if previous:
+                chosen = next((n for n in previous if n.casefold() == message.strip().casefold()), None)
+                if pick and (pick[1] == "first" or len(previous) == 2):
+                    chosen = list(previous)[int(pick[1] == "second")]
+            options = None
+            if not chosen:
+                quantity = 1
+            if (generation.generator and not LLM_API_KEY and not hindi and not chosen
+                    and not is_yes(message) and not is_cancel(message)):
+                options = menu_question(db, user, message, timing)
+                if re.fullmatch(r"make it (?:two|2)[.!]?", message.strip(), re.I) and not commerce.get_cart(db, user)["items"]:
+                    quantity = 2
+                    options = menu_question(db, user, "suggest something", timing, quantity)
             context = dict(profile=Profile.model_validate(user, from_attributes=True).model_dump(
                 exclude={"lat", "lon", "address_label"}), **timing, language="Hindi" if hindi else "English",
                            usual=usual, last_order=state.get("order_id"))
@@ -89,16 +136,34 @@ async def run_turn(uid, token, message, locale='en-IN'):
         usage = dict(prompt_tokens=0, completion_tokens=0)
         history = []
         ranked = 0
+        generated = None
+        if options:
+            generated = await asyncio.to_thread(generation.suggest, message, options, timing["meal_slot"])
         state["turn"] = turn
         confirm, cancel = is_yes(message), is_cancel(message)
         if not confirm:
             state.pop("preview_id", None)
         reply = "I couldn't finish that request. Please try again."
+        if options:
+            state["suggested_quantity"] = quantity
         async with connect(token) as client:
             if LLM_API_KEY and not (confirm or cancel):
                 tools = [{"type": "function", "function": dict(name=t.name, description=t.description,
                           parameters=t.input_schema)} for t in (await client.list_tools()).tools]
             for _ in range(10):
+                if generated:
+                    reply = ("For two portions, " + generated["text"][0].lower() + generated["text"][1:]
+                             if quantity == 2 else generated["text"])
+                    state["suggested"] = {n: options[n] for n in generated["options"]}
+                    break
+                if options is not None:
+                    if options:
+                        first = next(iter(options))
+                        reply = f"Would you like {first}?"
+                        state["suggested"] = {first: options[first]}
+                    else:
+                        reply = "I couldn't find an eligible option. Would you like to change the request?"
+                    break
                 if cancel:
                     if not state.get("order_id"):
                         reply = "There is no recent chat order to cancel."
@@ -128,14 +193,32 @@ async def run_turn(uid, token, message, locale='en-IN'):
                         reply = answer["content"]
                         break
                 else:
-                    action = demo.plan(message, history, usual, state.get("order_id"), hindi, timing["meal_slot"])
+                    if chosen and not history:
+                        action = "search_restaurants", {"query": chosen, "prefer_cart": True, "quantity": quantity}
+                    else:
+                        action = demo.plan("one" if chosen else message, history, usual, state.get("order_id"), hindi, timing["meal_slot"])
                     if isinstance(action, str):
                         reply = action
                         break
-                    if (semantic.ranker and action[0] == "add_to_cart" and history
-                            and history[-1][0] == "search_restaurants"
-                            and not re.search(r"cheapest|fastest|spiciest", message, re.I)):
+                    if chosen and action[0] == "add_to_cart":
+                        exact = next((d for v in history[-1][1]["restaurants"] for d in v["matching_dishes"]
+                                      if d["name"] == chosen and d["dish_id"] == previous[chosen]), None)
+                        if not exact:
+                            reply = "That dish is no longer available. Would you like another suggestion?"
+                            break
+                        action[1].update(dish_id=exact["dish_id"], quantity=quantity)
+                    from_search = (not chosen and action[0] == "add_to_cart" and history
+                                   and history[-1][0] == "search_restaurants")
+                    if from_search:
                         venues = history[-1][1]["restaurants"]
+                        normalized = demo.translate(message.lower())
+                        eligible = [d for v in venues for d in v["matching_dishes"]
+                                    if semantic.matches_preferences(normalized, d["name"])]
+                        if not eligible:
+                            reply = "No eligible dish matches those preferences. Would you like another option?"
+                            break
+                        action[1]["dish_id"] = eligible[0]["dish_id"]
+                    if from_search and semantic.ranker and not re.search(r"cheapest|fastest|spiciest", normalized):
                         if len(venues) > 1:
                             current = await client.call_tool("get_cart", {})
                             if current.is_error:
@@ -145,9 +228,9 @@ async def run_turn(uid, token, message, locale='en-IN'):
                             if rid and any(v["restaurant_id"] == rid for v in venues):
                                 venues = [v for v in venues if v["restaurant_id"] == rid]
                         selected, ranked = await asyncio.to_thread(
-                            semantic.ranker.choose, demo.translate(message.lower()), venues)
+                            semantic.ranker.choose, normalized, venues)
                         if selected is None:
-                            reply = "No eligible dessert lists that flavor. Would you like another option?"
+                            reply = "No eligible dish matches those preferences. Would you like another option?"
                             break
                         action[1]["dish_id"] = selected["dish_id"]
                     calls = [(*action, None)]
@@ -201,4 +284,5 @@ async def run_turn(uid, token, message, locale='en-IN'):
         with SessionLocal.begin() as db:
             db.merge(Chat(user_id=uid, state=state, messages=memory[-20:]))
         yield dict(type="message", text=reply, usage=usage, model=LLM_MODEL if LLM_API_KEY else (
-            semantic.MODEL if ranked else "offline"), ranked_candidates=ranked)
+            generation.MODEL if generated else semantic.MODEL if ranked else "offline"),
+            ranked_candidates=ranked, generation=generated)

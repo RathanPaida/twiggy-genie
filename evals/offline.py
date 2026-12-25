@@ -52,9 +52,11 @@ def server(temp, sock):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
+    parser.add_argument("--generate", action="store_true", help="Run constrained local FLAN-T5 generation")
     parser.add_argument("--semantic", action="store_true", help="Run actual MiniLM inference")
     parser.add_argument("--catalog", help="Organizer ZIP or directory containing the three JSON files")
     args = parser.parse_args()
+    os.environ["LOCAL_GENERATION"] = "1" if args.generate else "0"
     os.environ["SEMANTIC_SEARCH"] = "1" if args.semantic else "0"
     os.environ["OFFLINE_CATALOG"] = args.catalog or ""
     logging.basicConfig(level=logging.WARNING)

@@ -19,5 +19,9 @@ services:
         value: "15"
       - key: APP_ENV
         value: production
+      - key: LOCAL_GENERATION
+        value: "1"
+      - key: JUDGE_MODE
+        value: public
       - key: EVAL_ENABLED
         value: "0"

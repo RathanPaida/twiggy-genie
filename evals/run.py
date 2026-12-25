@@ -173,7 +173,7 @@ def main():
     cases = list(organizer_cases()) if official else CASES
     usage = dict(prompt_tokens=0, completion_tokens=0)
     failures, models = [], set()
-    ranked_cases = 0
+    ranked_cases = generated_cases = 0
     table = ["| Case | City | Expected | Result | Seconds |", "|---|---|---|---|---:|"]
     start = perf_counter()
     with httpx.Client(base_url=PUBLIC_URL, timeout=120) as client:
@@ -198,6 +198,8 @@ def main():
             models.update(case_models)
             if "all-MiniLM-L6-v2" in case_models:
                 ranked_cases += 1
+            if "flan-t5-small" in case_models:
+                generated_cases += 1
             table.append(f"| {case['id']} | {case['profile']['city']} | {case['outcome']} | {problem or 'Pass'} | {perf_counter()-before:.2f} |")
             if problem:
                 failures.append(f"- {case['id']} — {problem}")
@@ -210,11 +212,21 @@ def main():
              "\n".join(failures) or "No failed cases."]
     if os.getenv("SEMANTIC_SEARCH") == "1":
         lines.append(f"MiniLM ranked eligible dishes in {ranked_cases}/{len(cases)} cases. "
-                     "Other turns used rules. Token counts refer to generative APIs only.")
+                     "Token counts above refer to external APIs only.")
         if not ranked_cases:
             raise RuntimeError("No MiniLM inference observed")
+    if os.getenv("LOCAL_GENERATION") == "1":
+        lines.append(f"FLAN-T5 generated menu questions in {generated_cases}/{len(cases)} cases. "
+                     "Rules govern confirmations and orders.")
+        if not generated_cases:
+            raise RuntimeError("No FLAN-T5 generation observed")
     report = "\n\n".join(lines) + "\n\n" + "\n".join(table) + "\n"
     prefix = "semantic-" if os.getenv("SEMANTIC_SEARCH") == "1" else ""
+    if os.getenv("LOCAL_GENERATION") == "1":
+        prefix = "hybrid-"
+    if os.getenv("HOSTED_JUDGE_TEST") == "1":
+        prefix = "judge-" + prefix
+        report = f"Judge endpoint on {urlsplit(PUBLIC_URL).hostname}.\\n\\n" + report
     if hosted:
         prefix = "hosted-" + prefix
         report = f"Hosted simulation on {urlsplit(PUBLIC_URL).hostname} using fresh signup sessions.\n\n" + report
