@@ -127,7 +127,7 @@ def seed():
         if os.getenv("REQUIRE_ORGANIZER") == "1":
             if (not db.get(Restaurant, "R001") or not db.get(Dish, "D0001")
                     or db.query(Restaurant).count() != 120 or db.query(Dish).count() != 3000):
-                raise ValueError("Expected the preloaded organizer database. See DEPLOYMENT.md.")
+                raise ValueError("Expected the preloaded organizer database. See Deployment configuration in README.md.")
             return
         first = db.query(Restaurant).first()
         if first:
